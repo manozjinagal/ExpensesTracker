@@ -11,13 +11,13 @@ const cats = ss.add('Categories', 40, 5);
 cats.getRange(1, 1, 4, 3).setValues([['Category', 'What', 'Counted'], ['Loans & EMIs', '', 'Yes'], ['Other', '', 'Yes'], ['Credit card bill', '', 'No']]);
 const mbm = ss.add('Month by month', 60, 22);
 asText(mbm, 2, 1, 3);
-mbm.getRange(1, 1, 4, 3).setValues([['Month', 'Income', 'Paid'], ['Oct 2026', 84573, '=f'], ['Nov 2026', 84573, '=f'], ['Dec 2026', '', '=f']]);
+mbm.getRange(1, 1, 4, 3).setValues([['Month', 'Income', 'Paid'], ['Oct 2026', 50000, '=f'], ['Nov 2026', 50000, '=f'], ['Dec 2026', '', '=f']]);
 const tx = ss.add('Transactions', 2000, 6);
 asText(tx, 2, 2, 2);
-tx.getRange(1, 1, 3, 6).setValues([['Date', 'Month', 'Description', 'Category', 'Paid by', 'Amount'], ['', 'Oct 2025', 'Mobile EMI', 'Loans & EMIs', 'Bank / UPI', 12835], [serialToDate(46326), 'Nov 2026', 'Papa ji shoes', 'Shopping', 'Bank / UPI', 490]]);
+tx.getRange(1, 1, 3, 6).setValues([['Date', 'Month', 'Description', 'Category', 'Paid by', 'Amount'], ['', 'Oct 2025', 'Phone EMI', 'Loans & EMIs', 'Bank / UPI', 1200], [serialToDate(46326), 'Nov 2026', 'Sample shoes', 'Shopping', 'Bank / UPI', 490]]);
 const nov = ss.add("November'26", 1016, 26);
-nov.getRange(1, 1, 4, 8).setValues([['', 'Description', 'Amount', 'Category', 'Date', 'Credit Card Spendings', 'Amount', 'Category'], ['', 'Monthly Income', 84573, '', '', 'Total Spend', '=sum'], ['', 'Total Expenses', '=sum(C6:C82)'], ['', 'Remaining balance', '=C2-C3']]);
-nov.getRange(7, 1, 3, 4).setValues([[serialToDate(46326), 'Papa ji shoes', 490, 'Shopping'], [serialToDate(46326), 'sabji, petrol', 200, 'Travel & fuel'], [serialToDate(46327), 'Home Loan EMI', 16000, 'Loans & EMIs']]);
+nov.getRange(1, 1, 4, 8).setValues([['', 'Description', 'Amount', 'Category', 'Date', 'Credit Card Spendings', 'Amount', 'Category'], ['', 'Monthly Income', 50000, '', '', 'Total Spend', '=sum'], ['', 'Total Expenses', '=sum(C6:C82)'], ['', 'Remaining balance', '=C2-C3']]);
+nov.getRange(7, 1, 3, 4).setValues([[serialToDate(46326), 'Sample shoes', 490, 'Shopping'], [serialToDate(46326), 'Sample groceries', 200, 'Travel & fuel'], [serialToDate(46327), 'Sample rent', 15000, 'Loans & EMIs']]);
 ss.add('Oct\'26', 1000, 26);
 
 const { ctx, props } = load(ss);
@@ -27,7 +27,7 @@ const KEY = 'k'.repeat(30);
 // pairing
 assert.equal(call({ action: 'sync', key: KEY }).ok, false, 'unpaired must fail');
 let r = call({ action: 'pair', key: KEY, ops: [] });
-assert.ok(r.ok, r.error); assert.equal(r.transactions.length, 2); assert.equal(r.income['2026-11'], 84573);
+assert.ok(r.ok, r.error); assert.equal(r.transactions.length, 2); assert.equal(r.income['2026-11'], 50000);
 assert.equal(r.transactions[0].month, '2025-10'); assert.equal(r.transactions[1].date, '2026-10-31');
 assert.equal(call({ action: 'pair', key: 'x'.repeat(30) }).ok, false, 'second phone must be refused');
 assert.equal(call({ action: 'sync', key: 'wrong' }).ok, false);
@@ -43,20 +43,20 @@ assert.equal(nov.get(10, 2), 'Test sabji'); assert.equal(nov.get(10, 3), 150);
 assert.equal(nov.get(10, 4), 'Other', 'category not in list falls back to Other');
 assert.equal(nov.get(10, 1).toISOString().slice(0, 10), '2026-11-30');
 assert.equal(nov.get(7, 6), 'Amazon'); assert.equal(nov.get(7, 5).toISOString().slice(0, 10), '2026-11-29'); assert.equal(nov.get(7, 8), 'Loans & EMIs');
-assert.equal(nov.get(7, 2), 'Papa ji shoes', 'bank side untouched');
+assert.equal(nov.get(7, 2), 'Sample shoes', 'bank side untouched');
 
 // duplicate opId is not written twice
 r = call({ action: 'sync', key: KEY, ops: [{ type: 'add', opId: 'a1', date: '2026-11-30', desc: 'Test sabji', amount: 150, category: 'Other', paidBy: 'Bank / UPI' }] });
 assert.ok(r.results[0].dup); assert.equal(nov.get(11, 2), '');
 
 // December: creates tab like the sheet's instructions
-r = call({ action: 'sync', key: KEY, ops: [{ type: 'add', opId: 'd1', date: '2026-12-01', desc: 'Home Loan EMI', amount: 16000, category: 'Loans & EMIs', paidBy: 'Bank / UPI' }] });
+r = call({ action: 'sync', key: KEY, ops: [{ type: 'add', opId: 'd1', date: '2026-12-01', desc: 'Sample rent', amount: 15000, category: 'Loans & EMIs', paidBy: 'Bank / UPI' }] });
 assert.ok(r.results[0].ok, r.results[0].error); assert.ok(r.results[0].created);
 const dec = ss.getSheetByName("December'26");
 assert.ok(dec, 'December tab created');
-assert.equal(dec.get(7, 2), 'Home Loan EMI'); assert.equal(dec.get(8, 2), '', 'old November entries cleared');
+assert.equal(dec.get(7, 2), 'Sample rent'); assert.equal(dec.get(8, 2), '', 'old November entries cleared');
 assert.equal(dec.get(7, 6), '', 'card entries cleared');
-assert.equal(dec.get(2, 3), 84573, 'income carried'); assert.equal(dec.get(3, 3), '=sum(C6:C82)', 'formulas kept');
+assert.equal(dec.get(2, 3), 50000, 'income carried'); assert.equal(dec.get(3, 3), '=sum(C6:C82)', 'formulas kept');
 assert.deepEqual([linked.get(2, 1), linked.get(2, 2)], ["November'26", 'Nov 2026'], 'existing row untouched');
 assert.deepEqual([linked.get(3, 1), linked.get(3, 2), linked.get(3, 3)], ["December'26", 'Dec 2026', 7], 'Dec listed below Nov as text');
 assert.equal(typeof linked.get(3, 2), 'string', 'label stays text, not a date');
@@ -83,7 +83,7 @@ const lab = ss.getSheetByName('Linked tabs'); lab.fmt[lab.key(3, 2)] = undefined
 assert.ok(lab.get(3, 2) instanceof Date);
 r = call({ action: 'sync', key: KEY, ops: [{ type: 'add', opId: 'd3', date: '2026-12-05', desc: 'Sabji', amount: 100, category: 'Other', paidBy: 'Bank / UPI' }] });
 assert.equal(r.results[0].tab, "December'26", 'date-typed label still matched');
-assert.equal(mbm.get(4, 2), 84573, 'Dec income filled in Month by month');
+assert.equal(mbm.get(4, 2), 50000, 'Dec income filled in Month by month');
 assert.ok(ss.sheets.indexOf(dec) < ss.sheets.indexOf(nov), 'new tab placed before November');
 assert.equal(nov.get(10, 2), 'Test sabji', 'November untouched');
 
@@ -92,8 +92,8 @@ r = call({ action: 'sync', key: KEY, ops: [{ type: 'income', opId: 'i1', month: 
 assert.ok(r.results[0].ok); { const rr = [5,6,7].find(i => mbm.get(i,1) === 'Mar 2027'); assert.ok(rr, 'Mar 2027 row added as text'); assert.equal(mbm.get(rr, 2), 90000); assert.equal(mbm.get(rr, 3), '=f'); }
 
 // income for a linked month writes both places
-r = call({ action: 'sync', key: KEY, ops: [{ type: 'income', opId: 'i2', month: '2026-11', income: 85000 }] });
-assert.equal(mbm.get(3, 2), 85000); assert.equal(nov.get(2, 3), 85000);
+r = call({ action: 'sync', key: KEY, ops: [{ type: 'income', opId: 'i2', month: '2026-11', income: 55000 }] });
+assert.equal(mbm.get(3, 2), 55000); assert.equal(nov.get(2, 3), 55000);
 
 // delete
 r = call({ action: 'sync', key: KEY, ops: [{ type: 'delete', opId: 'x1', date: '2026-11-29', month: '2026-11', desc: 'Amazon', amount: 999, paidBy: 'Credit card' }] });

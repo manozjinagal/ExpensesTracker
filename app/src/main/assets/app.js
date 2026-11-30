@@ -944,12 +944,12 @@ function parseBankSms(body, sender) {
 
 // ---- SMS Scan ----
 const SAMPLE_SMS = [
-  { sender: 'HDFCBK', date: '2026-03-02', body: 'INR 16,000.00 debited from A/c XX4821 on 02-Mar-26 towards Home Loan EMI. Available Bal: INR 14,832.00. Ref No 8847261' },
-  { sender: 'ICICIT', date: '2026-03-07', body: 'Your credit card ending 5231 has been used for INR 1,127.00 at GROFERS on 07-Mar-26. Total outstanding: INR 4,380.00' },
-  { sender: 'SBIINB', date: '2026-03-15', body: 'Dear Customer, INR 1,142.00 debited from your SB A/c XX7711 on 15-Mar towards Electricity Bill payment. Txn ID: 99238847' },
-  { sender: 'PAYTMB', date: '2026-03-01', body: 'Payment of ₹886 done to HP Gas via Paytm on 01-Mar-26. UPI Ref: 6142877001. Your Paytm Balance: ₹214.00' },
-  { sender: 'AXISBK', date: '2026-03-28', body: 'Rs.1,029 debited from A/c XX9912 on 28-Mar-26 for Mobile Recharge via Axis Mobile App. Avl Bal: Rs.3,410.00' },
-  { sender: 'KOTKBK', date: '2026-03-01', body: 'Alert: INR 3,523.00 spent on your Debit Card ending 4561 at BATA SHOES on 01-MAR-26 10:42 AM. If not done by you, call 1860-266-2666' },
+  { sender: 'HDFCBK', date: '2026-03-02', body: 'INR 12,500.00 debited from A/c XX1234 on 02-Mar-26 towards Home Loan EMI. Available Bal: INR 20,000.00. Ref No 8847261' },
+  { sender: 'ICICIT', date: '2026-03-07', body: 'Your credit card ending 9012 has been used for INR 940.00 at GROFERS on 07-Mar-26. Total outstanding: INR 4,380.00' },
+  { sender: 'SBIINB', date: '2026-03-15', body: 'Dear Customer, INR 1,310.00 debited from your SB A/c XX5678 on 15-Mar towards Electricity Bill payment. Txn ID: 99238847' },
+  { sender: 'PAYTMB', date: '2026-03-01', body: 'Payment of ₹905 done to HP Gas via Paytm on 01-Mar-26. UPI Ref: 6142877001. Your Paytm Balance: ₹214.00' },
+  { sender: 'AXISBK', date: '2026-03-28', body: 'Rs.799 debited from A/c XX4321 on 28-Mar-26 for Mobile Recharge via Axis Mobile App. Avl Bal: Rs.3,410.00' },
+  { sender: 'KOTKBK', date: '2026-03-01', body: 'Alert: INR 2,499.00 spent on your Debit Card ending 8765 at BATA SHOES on 01-MAR-26 10:42 AM. If not done by you, call 1860-266-2666' },
 ];
 
 let smsResults = [];
@@ -1185,32 +1185,8 @@ function renderAll() {
   if (document.getElementById('view-charts').classList.contains('active')) renderCharts();
 }
 
-// ---- First run sample: March 2026 (used only until a sheet is connected) ----
+// No built-in sample data: a new install starts empty
 const SEED = [
-  ['Mobile EMI, Electricity Credit Card', 15593, '2026-02-27', 'Card bill (older, not split)'],
-  ['Manoj Saving Account PFF', 5000, '2026-02-27', 'Savings & investments'],
-  ['Apple Subscription', 119, '2026-02-27', 'Bills & recharges'],
-  ['Mukesh Hostel Fee', 17000, '2026-03-01', 'Education'],
-  ['Rajender Mama ji Medicine', 170, '2026-03-01', 'Health & personal care'],
-  ['Gas Cylinder', 886, '2026-03-01', 'Bills & recharges'],
-  ['Manoj Shoes', 3523, '2026-03-01', 'Shopping'],
-  ['Home Loan EMI', 16000, '2026-03-02', 'Loans & EMIs'],
-  ['Doodh ka hisab + Cash', 7000, '2026-03-02', 'Groceries & household'],
-  ['BHagi 3pp', 1200, '2026-03-03', 'Family support'],
-  ['Bhagi Baag ki Spre', 7000, '2026-03-04', 'Farm'],
-  ['Papa ji', 500, '2026-03-04', 'Family support'],
-  ['Bhagi Baag ki Khaad', 6200, '2026-03-04', 'Farm'],
-  ['Mobile Data Recharge', 161, '2026-03-04', 'Bills & recharges'],
-  ['Bhagi Vegetables', 300, '2026-03-04', 'Groceries & household'],
-  ['Data Add on Wi-Fi', 119, '2026-03-04', 'Bills & recharges'],
-  ['Mama ji + Manoj Dawai + Groceries + Diesel', 2000, '2026-03-07', 'Other'],
-  ['Grocery - 13Q Home Credit Card', 1127, '2026-03-07', 'Groceries & household'],
-  ['Electricity Bill Credit Card', 1142, '2026-03-15', 'Bills & recharges'],
-  ['Petrol', 110, '2026-03-21', 'Travel & fuel'],
-  ['Manoj Pant', 1704, '2026-03-24', 'Shopping'],
-  ['Kavi Brother Marriage Baan', 500, '2026-03-28', 'Gifts & occasions'],
-  ['Petrol', 100, '2026-03-28', 'Travel & fuel'],
-  ['Manoj Mobile Recharge', 1029, '2026-03-28', 'Bills & recharges'],
 ].map(([desc, amount, date, category]) => ({ desc, amount, date, category }));
 
 // ---- Init ----
@@ -1219,11 +1195,6 @@ const firstRun = !state.seeded && state.expenses.length === 0 && !isSyncedRaw();
 migrate();
 function isSyncedRaw() { return !!(state.sync && state.sync.url); }
 
-if (firstRun) {
-  SEED.forEach(e => state.expenses.push({ id: uid(), ...e, month: e.date.slice(0, 7), paidBy: BANK, seed: true }));
-  state.incomeByMonth['2026-03'] = 80706;
-  activeMonth = '2026-03';
-}
 state.seeded = true;
 saveState();
 
