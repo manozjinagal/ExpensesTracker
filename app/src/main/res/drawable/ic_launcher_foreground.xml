@@ -1,12 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Wealfy gold coin: outer ring, inner hairline ring, W -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- frosted disc -->
-    <path android:fillColor="#26FFFFFF" android:strokeColor="#40FFFFFF" android:strokeWidth="1"
-        android:pathData="M54,27a27,27 0 1,0 0.01,0z" />
-    <!-- rupee sign -->
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4.2"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M43,40 L65,40 M43,48 L65,48 M43,40 L50,40 C61,40 61,56 50,56 L45,56 L61,70" />
+    <path android:strokeWidth="3.5" android:pathData="M54,25a29,29 0 1,0 0.01,0z">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="54" android:startY="25" android:endX="54" android:endY="83">
+                <item android:offset="0" android:color="#FFF7DC8C" />
+                <item android:offset="1" android:color="#FFC9962E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:strokeWidth="1" android:strokeAlpha="0.55" android:pathData="M54,30a24,24 0 1,0 0.01,0z">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="54" android:startY="25" android:endX="54" android:endY="83">
+                <item android:offset="0" android:color="#FFF7DC8C" />
+                <item android:offset="1" android:color="#FFC9962E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:strokeWidth="5.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M40,45 L47,65 L54,51 L61,65 L68,45">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="54" android:startY="25" android:endX="54" android:endY="83">
+                <item android:offset="0" android:color="#FFF7DC8C" />
+                <item android:offset="1" android:color="#FFC9962E" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

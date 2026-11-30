@@ -44,12 +44,12 @@ jobs:
         run: |
           gradle --no-daemon assembleRelease
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk "out/Expensify-v1.0.${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "out/Wealfy-v1.0.${{ github.run_number }}.apk"
           ls -l out
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Expensify-apk
+          name: Wealfy-apk
           path: out/*.apk
 
       - name: Publish release
@@ -58,6 +58,6 @@ jobs:
         run: |
           TAG="v1.0.${{ github.run_number }}"
           gh release create "$TAG" out/*.apk \
-            --title "Expensify $TAG" \
+            --title "Wealfy $TAG" \
             --notes "Built from ${GITHUB_SHA::7}. Download the APK below on your Android phone and open it to install." \
             --latest

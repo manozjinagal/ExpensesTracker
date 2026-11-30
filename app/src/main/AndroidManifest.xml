@@ -23,8 +23,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- "Share" a bank SMS from Messages (or any app) into Expensify -->
-            <intent-filter android:label="Add to Expensify">
+            <!-- "Share" a bank SMS from Messages (or any app) into Wealfy -->
+            <intent-filter android:label="Add to Wealfy">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />

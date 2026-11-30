@@ -4,9 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#07080b">
-<title>Expensify</title>
+<title>Wealfy</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
+  @font-face { font-family: 'Wordmark'; font-weight: 700; src: url(wordmark.woff2) format('woff2'); }
   :root {
     --bg: #07080b;
     --glass: rgba(30, 32, 40, 0.52);
@@ -213,7 +214,13 @@
   }
   .drawer.open { transform: none; }
   .drawer-head { padding: 26px 20px 14px; border-bottom: 0.5px solid var(--hair); }
-  .drawer-head h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.8px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand svg { width: 44px; height: 44px; flex-shrink: 0; filter: drop-shadow(0 4px 14px rgba(201,150,46,0.25)); }
+  .drawer-head h1 {
+    font-family: 'Wordmark', 'Inter', sans-serif; font-size: 27px; font-weight: 700; letter-spacing: 5px;
+    background: linear-gradient(180deg, #f7dc8c, #c9962e); -webkit-background-clip: text; background-clip: text; color: transparent;
+    line-height: 1.15;
+  }
   .drawer-head p { font-size: 13px; color: var(--text-2); margin-top: 2px; }
   .drawer-body { flex: 1; overflow-y: auto; padding: 6px 12px 30px; }
   .year { margin-top: 10px; }
@@ -410,7 +417,7 @@
 <div class="view" id="view-sms">
   <div class="section-title">Import from SMS</div>
   <div class="sms-wrap">
-    <div class="sms-intro glass">In <b>Messages</b>, long-press a bank SMS → <b>Share</b> → <b>Expensify</b>. Or paste one or more messages below.</div>
+    <div class="sms-intro glass">In <b>Messages</b>, long-press a bank SMS → <b>Share</b> → <b>Wealfy</b>. Or paste one or more messages below.</div>
     <div class="sms-box glass"><textarea id="smsInput" placeholder="Paste bank SMS here…"></textarea></div>
     <div class="btn-row">
       <button class="btn" onclick="importFromBox()">Detect expenses</button>
@@ -448,7 +455,11 @@
 <div class="scrim" id="scrim" onclick="closeDrawer()"></div>
 <aside class="drawer" id="drawer">
   <div class="drawer-head">
-    <h1>Expensify</h1>
+    <div class="brand"><svg viewBox="0 0 108 108" aria-hidden="true"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7dc8c"/><stop offset="1" stop-color="#c9962e"/></linearGradient>
+      <radialGradient id="cb" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#22201b"/><stop offset="1" stop-color="#0b0b0d"/></radialGradient></defs>
+      <rect width="108" height="108" rx="26" fill="url(#cb)"/><circle cx="54" cy="54" r="34" fill="none" stroke="url(#cg)" stroke-width="4.5"/>
+      <circle cx="54" cy="54" r="28" fill="none" stroke="url(#cg)" stroke-width="1.3" opacity=".55"/>
+      <path d="M38,44 L46,67 L54,51 L62,67 L70,44" fill="none" stroke="url(#cg)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>WEALFY</h1></div>
     <p id="drawerSub">Your months</p>
   </div>
   <div class="drawer-body" id="drawerBody"></div>

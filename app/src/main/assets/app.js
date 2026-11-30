@@ -1,4 +1,4 @@
-// Expensify (formerly Kharcha) — Expense Tracker
+// Wealfy (formerly Kharcha) — Expense Tracker
 // Runs inside the Android app's WebView (also works in a desktop browser).
 // - Expenses can sync two-way with the user's Google Sheet through their own
 //   Apps Script web app (apps-script/Code.gs). The sheet is the source of truth;
@@ -617,7 +617,7 @@ function renderSettings() {
         <li>Deploy it as a Web app (Execute as: Me, Access: Anyone).</li><li>Paste the Web app URL below.</li></ol></div>
       <div class="form-card"><div class="field block"><input id="syncUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(urlVal)}" /></div></div>
       <button class="btn" id="connectBtn" onclick="connectSheet()">Connect</button>`}
-    <div class="note" style="margin-top:22px;text-align:center">Expensify · data stays on your phone${on ? ' and in your sheet' : ''}</div>`;
+    <div class="note" style="margin-top:22px;text-align:center">Wealfy · data stays on your phone${on ? ' and in your sheet' : ''}</div>`;
 }
 
 function setDensity(k) {
