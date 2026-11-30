@@ -168,9 +168,32 @@ function linkedTabs_(ss) {
   const sh = ss.getSheetByName(TAB_LINKED);
   const last = sh.getLastRow();
   if (last < 2) return [];
-  return sh.getRange(2, 1, last - 1, 3).getValues()
+  // Display values: Sheets may have turned a typed "Dec 2026" into a date
+  const disp = sh.getRange(2, 1, last - 1, 3).getDisplayValues();
+  return disp
     .map((r, i) => ({ row: i + 2, tab: String(r[0]).trim(), label: String(r[1]).trim(), first: Number(r[2]) || 7 }))
-    .filter(r => r.tab && ss.getSheetByName(r.tab));
+    .filter(r => r.tab && ss.getSheetByName(r.tab) && monthKeyFromLabel_(r.label));
+}
+
+/** Writes a value as plain text so Sheets doesn't turn "Dec 2026" into a date. */
+function setText_(range, text) {
+  range.setNumberFormat('@');
+  range.setValue(text);
+}
+
+/** Adds a tab to "Linked tabs" just below the last listed one.
+ *  Never inserts at row 2: that would shift the Transactions formula's range. */
+function linkTab_(ss, name, label, first) {
+  const sh = ss.getSheetByName(TAB_LINKED);
+  const col = sh.getRange(2, 1, Math.max(1, sh.getMaxRows() - 1), 1).getDisplayValues();
+  let row = 2;
+  while (row - 2 < col.length && String(col[row - 2][0]).trim()) row++;   // first blank after the list
+  // Keep a blank line before the notes below the list
+  const next = row - 2 + 1 < col.length ? String(col[row - 2 + 1][0]).trim() : '';
+  if (next && row > 2) sh.insertRowAfter(row - 1);
+  sh.getRange(row, 1).setValue(name);
+  setText_(sh.getRange(row, 2), label);
+  sh.getRange(row, 3).setValue(first);
 }
 
 function findMonthTab_(ss, key) {
@@ -186,14 +209,23 @@ function ensureMonthTab_(ss, key) {
   const linked = linkedTabs_(ss);
   if (!linked.length) throw new Error('No month tab is listed in "Linked tabs" to copy from.');
   const template = linked.reduce((a, b) => (monthKeyFromLabel_(b.label) > monthKeyFromLabel_(a.label) ? b : a));
-  if (key < monthKeyFromLabel_(template.label)) {
-    throw new Error(monthLabel_(key) + ' is older than the linked month tabs; add it to History in the sheet.');
+  const label = monthLabel_(key);
+  const [y, m] = key.split('-').map(Number);
+  const yy = String(y).slice(2);
+
+  // A tab you made yourself but haven't listed in "Linked tabs": link it instead of making another
+  const existing = [MONTHS_LONG[m - 1] + "'" + yy, MONTHS_SHORT[m - 1] + "'" + yy, m === 2 ? "Fab'" + yy : '']
+    .map(n => n && ss.getSheetByName(n)).find(Boolean);
+  if (existing) {
+    linkTab_(ss, existing.getName(), label, template.first);
+    return { tab: existing.getName(), label: label, first: template.first, linked: true };
   }
 
-  const [y, m] = key.split('-').map(Number);
-  let name = MONTHS_LONG[m - 1] + "'" + String(y).slice(2);
-  if (ss.getSheetByName(name)) name = MONTHS_SHORT[m - 1] + "'" + String(y).slice(2) + ' (Kharcha)';
+  if (key < monthKeyFromLabel_(template.label)) {
+    throw new Error(label + ' is older than the linked month tabs; add it to History in the sheet.');
+  }
 
+  const name = MONTHS_LONG[m - 1] + "'" + yy;
   const src = ss.getSheetByName(template.tab);
   const copy = src.copyTo(ss).setName(name);
   ss.setActiveSheet(copy);
@@ -201,10 +233,7 @@ function ensureMonthTab_(ss, key) {
   const rows = copy.getMaxRows() - template.first + 1;
   if (rows > 0) copy.getRange(template.first, 1, rows, 8).clearContent();
 
-  const label = monthLabel_(key);
-  const linkedSheet = ss.getSheetByName(TAB_LINKED);
-  linkedSheet.insertRowBefore(2);
-  linkedSheet.getRange(2, 1, 1, 3).setValues([[name, label, template.first]]);
+  linkTab_(ss, name, label, template.first);
 
   // Make sure Month by month has the row and an income (carry the template's)
   const mSheet = ss.getSheetByName(TAB_MONTHS);
@@ -226,7 +255,7 @@ function monthRow_(ss, key, create) {
   for (let i = 0; i < disp.length; i++) if (monthKeyFromLabel_(disp[i][0]) === key) return i + 2;
   if (!create) return 0;
   sh.getRange(last, 1, 1, sh.getLastColumn()).copyTo(sh.getRange(last + 1, 1));
-  sh.getRange(last + 1, 1).setValue(monthLabel_(key));
+  setText_(sh.getRange(last + 1, 1), monthLabel_(key));
   sh.getRange(last + 1, 2).setValue('');
   return last + 1;
 }
@@ -263,7 +292,7 @@ function addEntry_(ss, op) {
   const target = sh.getRange(row, col, 1, 4);
   target.setValues([[dateSerial_(op.date), String(op.desc).trim(), amount, validCategory_(ss, op.category)]]);
   sh.getRange(row, col).setNumberFormat('d-mmm');
-  return { ok: true, tab: t.tab, row: row, created: !!t.created };
+  return { ok: true, tab: t.tab, row: row, created: !!t.created, linked: !!t.linked };
 }
 
 function deleteEntry_(ss, op) {
