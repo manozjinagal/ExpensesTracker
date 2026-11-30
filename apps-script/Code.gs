@@ -1,10 +1,10 @@
 /**
- * Kharcha ⇄ Google Sheets sync
+ * Expensify ⇄ Google Sheets sync
  *
  * Paste this into a new Apps Script project (script.google.com → New project),
  * set SHEET_ID below if it differs, then Deploy → New deployment → Web app:
  *   Execute as: Me      Who has access: Anyone
- * Copy the Web app URL into Kharcha → ⚙ Sync.
+ * Copy the Web app URL into Expensify → ⚙ Sync.
  *
  * Pairing: the first phone that connects gets a secret key that every later
  * request must carry. To pair a new phone, run resetPairing() once from the editor.
@@ -60,7 +60,7 @@ function handle_(p) {
       }
       props.setProperty('key', p.key);
     } else if (!stored || p.key !== stored) {
-      return { ok: false, error: 'Not paired. Reconnect from Kharcha → Sync.' };
+      return { ok: false, error: 'Not paired. Reconnect from Expensify → Sync.' };
     }
 
     const ss = SpreadsheetApp.openById(SHEET_ID);

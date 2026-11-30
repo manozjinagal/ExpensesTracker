@@ -2,11 +2,11 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- ring -->
-    <path android:strokeColor="#D4A843" android:strokeWidth="3"
+    <!-- frosted disc -->
+    <path android:fillColor="#26FFFFFF" android:strokeColor="#40FFFFFF" android:strokeWidth="1"
         android:pathData="M54,27a27,27 0 1,0 0.01,0z" />
     <!-- rupee sign -->
-    <path android:strokeColor="#D4A843" android:strokeWidth="4.5"
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4.2"
         android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M42,38 L66,38 M42,47 L66,47 M42,38 L50,38 C62,38 62,56 50,56 L44,56 L62,72" />
+        android:pathData="M43,40 L65,40 M43,48 L65,48 M43,40 L50,40 C61,40 61,56 50,56 L45,56 L61,70" />
 </vector>

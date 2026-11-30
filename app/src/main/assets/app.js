@@ -1,4 +1,4 @@
-// Kharcha — Expense Tracker
+// Expensify (formerly Kharcha) — Expense Tracker
 // Runs inside the Android app's WebView (also works in a desktop browser).
 // - Expenses can sync two-way with the user's Google Sheet through their own
 //   Apps Script web app (apps-script/Code.gs). The sheet is the source of truth;
@@ -34,7 +34,7 @@ const catIcon = name => CAT_ICONS[name] || '📦';
 
 // Chart colors: validated categorical palette (dark steps) for this app's surface
 const SERIES = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef'];
-const REST_COLOR = '#6b6862';
+const REST_COLOR = '#8e8e93';
 
 // ---- Helpers ----
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -184,98 +184,235 @@ function monthRange() {
   return out;
 }
 
+const MONTHS_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const collapsedYears = new Set();
+
 function buildMonthBar() {
-  const bar = document.getElementById('monthBar');
-  bar.innerHTML = '';
-  let activeChip = null;
-  monthRange().forEach(k => {
-    const [y, m] = k.split('-').map(Number);
-    const chip = document.createElement('div');
-    chip.className = 'month-chip' + (k === activeMonth ? ' active' : '');
-    chip.textContent = MONTHS[m - 1] + "'" + String(y).slice(2);
-    chip.onclick = () => { activeMonth = k; buildMonthBar(); renderAll(); };
-    bar.appendChild(chip);
-    if (k === activeMonth) activeChip = chip;
-  });
-  if (activeChip) activeChip.scrollIntoView({ inline: 'center', block: 'nearest' });
+  const [y, m] = activeMonth.split('-').map(Number);
+  document.getElementById('navMonth').textContent = MONTHS_LONG[m - 1];
+  document.getElementById('navYear').textContent = y;
+  document.getElementById('heroMonth').textContent = MONTHS_LONG[m - 1];
+  renderDrawer();
 }
+
+function renderDrawer() {
+  const body = document.getElementById('drawerBody');
+  const months = monthRange().slice().reverse();
+  const stats = {};
+  months.forEach(k => { stats[k] = monthStats(k); });
+  const max = Math.max(1, ...months.map(k => stats[k].spent));
+  const byYear = new Map();
+  months.forEach(k => {
+    const y = k.slice(0, 4);
+    if (!byYear.has(y)) byYear.set(y, []);
+    byYear.get(y).push(k);
+  });
+  const activeYear = activeMonth.slice(0, 4);
+  document.getElementById('drawerSub').textContent = isSynced()
+    ? (state.sync.sheetName || 'Google Sheet').trim() + ' · synced ' + timeAgo(state.sync.lastSync)
+    : 'Saved on this phone';
+  body.innerHTML = [...byYear.entries()].map(([y, ks]) => {
+    const total = ks.reduce((t, k) => t + stats[k].spent, 0);
+    const collapsed = collapsedYears.has(y) && y !== activeYear;
+    return `<div class="year${collapsed ? ' collapsed' : ''}" data-year="${y}">
+      <button class="year-head" onclick="toggleYear('${y}')"><span class="yt">${y}</span><span class="ys">₹${fmt(Math.round(total))}</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="months">${ks.map(k => {
+        const st = stats[k];
+        const mi = +k.slice(5) - 1;
+        return `<button class="mrow${k === activeMonth ? ' active' : ''}${st.items.length ? '' : ' empty'}" onclick="pickMonth('${k}')">
+          <span class="mn">${MONTHS_LONG[mi]}</span>
+          <span class="mbar"><i style="width:${Math.round(st.spent / max * 100)}%"></i></span>
+          <span class="mv">${st.items.length ? '₹' + fmt(Math.round(st.spent)) : '—'}</span>
+        </button>`;
+      }).join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+function toggleYear(y) {
+  if (collapsedYears.has(y)) collapsedYears.delete(y); else collapsedYears.add(y);
+  const el = document.querySelector(`.year[data-year="${y}"]`);
+  if (el) el.classList.toggle('collapsed');
+}
+
+function pickMonth(k) {
+  activeMonth = k;
+  buildMonthBar();
+  renderAll();
+  closeDrawer();
+  window.scrollTo(0, 0);
+}
+
+function openDrawer() {
+  renderDrawer();
+  document.getElementById('drawer').classList.add('open');
+  document.getElementById('scrim').classList.add('open');
+  const act = document.querySelector('.mrow.active');
+  if (act) act.scrollIntoView({ block: 'center' });
+}
+
+function closeDrawer() {
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('scrim').classList.remove('open');
+}
+
+// Swipe from the left edge opens the drawer; swipe left on it closes
+(function edgeSwipe() {
+  let sx = null, sy = 0, fromEdge = false;
+  document.addEventListener('touchstart', e => {
+    const t = e.touches[0]; sx = t.clientX; sy = t.clientY;
+    fromEdge = sx < 24 && !document.getElementById('drawer').classList.contains('open');
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (sx === null) return;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = Math.abs(t.clientY - sy);
+    if (fromEdge && dx > 60 && dy < 50) openDrawer();
+    else if (document.getElementById('drawer').classList.contains('open') && dx < -60 && dy < 50) closeDrawer();
+    sx = null;
+  }, { passive: true });
+})();
 
 // ---- Summary ----
 function updateSummary() {
   const s = monthStats(activeMonth);
+  document.getElementById('sumExpense').innerHTML = '<small>₹</small>' + fmt(Math.round(s.spent));
+  document.getElementById('sumCard').textContent = s.card ? `includes ₹${fmt(s.card)} on credit card` : '';
   document.getElementById('sumIncome').textContent = '₹' + fmt(s.income);
-  document.getElementById('sumExpense').textContent = '₹' + fmt(s.spent);
-  document.getElementById('sumCard').textContent = s.card ? `incl. ₹${fmt(s.card)} card` : '';
   const el = document.getElementById('sumBalance');
-  el.textContent = (s.leftOver < 0 ? '-₹' : '₹') + fmt(Math.abs(s.leftOver));
-  el.className = 'sum-value balance ' + (s.leftOver >= 0 ? 'positive' : 'negative');
-  document.getElementById('sumSaved').textContent = s.income ? `${(s.leftOver / s.income * 100).toFixed(1)}% saved` : '';
-  const inp = document.getElementById('incomeInput');
-  if (document.activeElement !== inp) inp.value = s.income || '';
+  el.textContent = (s.leftOver < 0 ? '−₹' : '₹') + fmt(Math.abs(s.leftOver));
+  el.className = 'stat-val ' + (s.leftOver >= 0 ? 'pos' : 'neg');
+  const saved = document.getElementById('sumSaved');
+  saved.textContent = s.income ? (s.leftOver / s.income * 100).toFixed(1) + '%' : '—';
+  saved.className = 'stat-val ' + (!s.income ? '' : s.leftOver >= 0 ? 'pos' : 'neg');
+  const meter = document.getElementById('meter');
+  const pct = s.income ? Math.min(100, s.paidBank / s.income * 100) : 0;
+  meter.firstElementChild.style.width = pct + '%';
+  meter.classList.toggle('over', s.income > 0 && s.paidBank > s.income);
 }
 
 // ---- Income ----
+function openIncome() {
+  const [y, m] = activeMonth.split('-').map(Number);
+  document.getElementById('incomeTitle').textContent = MONTHS_LONG[m - 1] + ' income';
+  document.getElementById('incomeInput').value = incomeFor(activeMonth) || '';
+  document.getElementById('incomeOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('incomeInput').focus(), 300);
+}
+
+function closeIncome() {
+  document.getElementById('incomeOverlay').classList.remove('open');
+  document.getElementById('incomeInput').blur();
+}
+
 function saveIncome() {
   const val = parseFloat(document.getElementById('incomeInput').value) || 0;
-  if (isSynced()) {
-    queueOp({ type: 'income', month: activeMonth, income: val });
-  } else {
-    state.incomeByMonth[activeMonth] = val;
-    saveState();
-  }
-  updateSummary();
-  if (document.getElementById('view-charts').classList.contains('active')) renderCharts();
-  document.getElementById('incomeInput').blur();
-  showToast(isSynced() ? 'Income saved — syncing to sheet' : 'Income updated!');
+  if (isSynced()) queueOp({ type: 'income', month: activeMonth, income: val });
+  else { state.incomeByMonth[activeMonth] = val; saveState(); }
+  closeIncome();
+  renderAll();
+  showToast(isSynced() ? 'Income saved · syncing' : 'Income saved');
 }
 
 // ---- Expense list ----
+function density() { return ['a', 'b', 'c'].includes(state.density) ? state.density : 'b'; }
+
 function renderExpenses() {
   const list = document.getElementById('expenseList');
+  const d = density();
+  list.className = 'list dens-' + d;
   const items = allExpenses().filter(e => e.month === activeMonth);
 
   if (items.length === 0) {
-    list.innerHTML = `<div class="empty-state"><div class="icon">📋</div><p>No expenses for ${monthLabel(activeMonth)} yet.<br/>Tap + to add your first entry.</p></div>`;
+    list.innerHTML = `<div class="empty"><div class="big">🧾</div>No expenses in ${monthLabel(activeMonth)} yet.<br/>Tap + to add one.</div>`;
     return;
   }
-
   // Newest first; entries without a date (older history) go last
   items.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  const groups = new Map();
-  items.forEach(e => {
-    const label = e.date
-      ? parseLocalDate(e.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', weekday: 'short' })
-      : 'No date';
-    if (!groups.has(label)) groups.set(label, []);
-    groups.get(label).push(e);
-  });
 
-  list.innerHTML = '';
-  groups.forEach((rows, label) => {
-    const grp = document.createElement('div');
-    grp.className = 'date-group';
-    const total = rows.reduce((s, e) => s + Number(e.amount), 0);
-    grp.innerHTML = `<div class="date-label">${esc(label)}<span class="date-total">₹${fmt(total)}</span></div>`;
-    rows.forEach(e => {
-      const div = document.createElement('div');
-      div.className = 'expense-item';
-      div.innerHTML = `
-        <div class="expense-left">
-          <div class="expense-icon">${catIcon(e.category)}</div>
-          <div style="min-width:0">
-            <div class="expense-desc">${esc(e.desc)}</div>
-            <div class="expense-cat">${esc(e.category)}${e.paidBy === CARD ? '<span class="tag-card">Card</span>' : ''}${e.pending ? '<span class="pending-dot">⏳ syncing</span>' : ''}</div>
-          </div>
+  const rowHtml = (e, i, extra, hideDate) => {
+    const dt = e.date && !hideDate ? parseLocalDate(e.date) : null;
+    const tags = (e.paidBy === CARD ? '<span class="chip-card">Card</span>' : '') + (e.pending ? '<span class="chip-pending">⏳</span>' : '');
+    return `<div class="row-wrap${extra || ''}" data-i="${i}">
+      <button class="row-del" data-del="${i}">Delete</button>
+      <div class="row">
+        ${d === 'c' ? `<div class="row-date">${dt ? `<b>${dt.getDate()}</b> ${MONTHS[dt.getMonth()]}` : (hideDate ? '' : '—')}</div>` : ''}
+        <div class="ico"${d === 'a' ? ` style="background:${catTint(e.category)}"` : ''}>${catIcon(e.category)}</div>
+        <div class="row-main">
+          <div class="row-title">${esc(e.desc)}${d !== 'a' ? tags : ''}</div>
+          <div class="row-sub">${esc(e.category)}${d === 'a' ? tags : ''}</div>
         </div>
-        <div class="expense-amount">₹${fmt(e.amount)}</div>
-        <button class="expense-delete" aria-label="Delete">✕</button>
-      `;
-      div.querySelector('.expense-delete').onclick = () => deleteExpense(e);
-      grp.appendChild(div);
+        <div class="row-amt">₹${fmt(e.amount)}</div>
+      </div>
+    </div>`;
+  };
+
+  if (d === 'c') {
+    let prev = null;
+    list.innerHTML = `<div class="ledger-head"><span>Date</span><span>Description</span><span>Amount</span></div>
+      <div class="group">${items.map((e, i) => { const same = i > 0 && e.date === prev; const nd = i > 0 && !same; prev = e.date; return rowHtml(e, i, nd ? ' newday' : '', same); }).join('')}</div>`;
+  } else {
+    const groups = new Map();
+    items.forEach((e, i) => {
+      const label = e.date ? parseLocalDate(e.date).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : 'No date';
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push([e, i]);
     });
-    list.appendChild(grp);
-  });
+    list.innerHTML = [...groups.entries()].map(([label, rows]) => {
+      const total = rows.reduce((t, [e]) => t + Number(e.amount), 0);
+      return `<div class="day-head"><span>${esc(label)}</span><span>₹${fmt(total)}</span></div>
+        <div class="group">${rows.map(([e, i]) => rowHtml(e, i)).join('')}</div>`;
+    }).join('');
+  }
+
+  list.querySelectorAll('.row-wrap').forEach(w => attachSwipe(w, items[+w.dataset.i]));
 }
+
+const CAT_TINT = {
+  'Loans & EMIs': '10,132,255', 'Family support': '191,90,242', 'Groceries & household': '48,209,88',
+  'Bills & recharges': '255,214,10', 'Travel & fuel': '255,159,10', 'Food & eating out': '255,69,58',
+  'Shopping': '255,55,95', 'Health & personal care': '100,210,255', 'Education': '94,92,230', 'Farm': '52,199,89',
+  'Savings & investments': '102,212,207', 'Gifts & occasions': '255,100,130', 'Udhaar (borrowed/lent)': '172,142,104',
+};
+function catTint(c) { return `rgba(${CAT_TINT[c] || '142,142,147'},0.2)`; }
+
+// iOS-style swipe-left to reveal Delete
+let openSwipe = null;
+function attachSwipe(wrap, e) {
+  const row = wrap.querySelector('.row');
+  const del = wrap.querySelector('.row-del');
+  let sx = 0, sy = 0, dx = 0, base = 0, tracking = false, horiz = null;
+  const set = x => { row.style.transform = x ? `translateX(${x}px)` : ''; if (x) wrap.classList.add('reveal'); };
+  const close = () => {
+    set(0);
+    if (openSwipe === wrap) openSwipe = null;
+    setTimeout(() => { if (openSwipe !== wrap && !row.style.transform) wrap.classList.remove('reveal'); }, 250);
+  };
+  wrap._close = close;
+  row.addEventListener('touchstart', ev => {
+    if (openSwipe && openSwipe !== wrap) openSwipe._close();
+    const t = ev.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; horiz = null; tracking = true;
+    base = openSwipe === wrap ? -84 : 0;
+    row.classList.add('dragging');
+  }, { passive: true });
+  row.addEventListener('touchmove', ev => {
+    if (!tracking) return;
+    const t = ev.touches[0];
+    const mx = t.clientX - sx, my = t.clientY - sy;
+    if (horiz === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) horiz = Math.abs(mx) > Math.abs(my);
+    if (!horiz) return;
+    dx = Math.max(-110, Math.min(0, base + mx));
+    set(dx);
+  }, { passive: true });
+  row.addEventListener('touchend', () => {
+    tracking = false;
+    row.classList.remove('dragging');
+    if (!horiz) { if (openSwipe === wrap) close(); return; }
+    if (dx < -42) { set(-84); openSwipe = wrap; } else close();
+  });
+  del.onclick = () => { close(); deleteExpense(e); };
+}
+document.addEventListener('scroll', () => { if (openSwipe) openSwipe._close(); }, { passive: true });
 
 function deleteExpense(e) {
   if (!confirm(`Delete "${e.desc}" (₹${fmt(e.amount)})?` + (isSynced() && !e.pending ? '\n\nIt will also be removed from your Google Sheet.' : ''))) return;
@@ -304,7 +441,13 @@ function openModal() {
   const today = new Date();
   const cur = monthKey(today.getFullYear(), today.getMonth());
   document.getElementById('fDate').value = activeMonth === cur ? localDateStr(today) : activeMonth + '-01';
+  setPaid(document.querySelector('#fPaidSeg button'));
   document.getElementById('modalOverlay').classList.add('open');
+}
+
+function setPaid(btn) {
+  document.querySelectorAll('#fPaidSeg button').forEach(b => b.classList.toggle('on', b === btn));
+  document.getElementById('fPaid').value = btn.dataset.v;
 }
 
 function closeModal() {
@@ -431,37 +574,58 @@ function updateSyncPill() {
   const text = document.getElementById('syncText');
   const q = state.queue.length;
   let cls = '', label;
-  if (!isSynced()) label = 'Connect sheet';
-  else if (syncing) { cls = 'busy'; label = 'Syncing…'; }
-  else if (syncError) { cls = 'err'; label = q ? `${q} not synced` : 'Offline'; }
+  if (!isSynced()) label = 'Local';
+  else if (syncing) { cls = 'busy'; label = 'Syncing'; }
+  else if (syncError) { cls = 'err'; label = q ? `${q} waiting` : 'Offline'; }
   else if (q) { cls = 'busy'; label = `${q} pending`; }
   else { cls = 'ok'; label = 'Synced'; }
-  pill.className = 'sync-pill ' + cls;
+  pill.className = 'sync-chip ' + cls;
   text.textContent = label;
-  if (document.getElementById('settingsOverlay').classList.contains('open')) renderSettings();
+  if (document.getElementById('view-settings').classList.contains('active')) renderSettings();
 }
 
-function openSettings() {
-  renderSettings();
-  document.getElementById('settingsOverlay').classList.add('open');
-}
+function openSettings() { showView('settings'); }
 
-function closeSettings() { document.getElementById('settingsOverlay').classList.remove('open'); }
+function closeSettings() { showView('expenses'); }
 
 function renderSettings() {
-  const box = document.getElementById('syncStatusBox');
+  const body = document.getElementById('settingsBody');
   const on = isSynced();
-  document.getElementById('syncSetup').style.display = on ? 'none' : 'block';
-  document.getElementById('syncConnected').style.display = on ? 'block' : 'none';
-  if (!on) {
-    box.innerHTML = 'Not connected. Expenses are saved on this phone only.';
-    return;
-  }
   const q = state.queue.length;
-  box.innerHTML = `Connected to <b>${esc(state.sync.sheetName || 'your sheet')}</b><br/>
-    Last synced: <b>${timeAgo(state.sync.lastSync)}</b>${q ? `<br/>Waiting to sync: <b>${q} change${q > 1 ? 's' : ''}</b>` : ''}
-    ${syncError ? `<br/><span style="color:var(--red)">${esc(syncError)}</span>` : ''}
-    <br/>${(state.sheetTx || []).length} entries from the sheet`;
+  const d = density();
+  const densOpt = (k, name, lines) => `<button class="dens-opt${d === k ? ' on' : ''}" onclick="setDensity('${k}')">
+      <div class="lines">${lines.map(h => `<i style="height:${h}px"></i>`).join('')}</div>${name}</button>`;
+  const urlVal = document.getElementById('syncUrl') ? document.getElementById('syncUrl').value : '';
+  body.innerHTML = `
+    <div class="group-label" style="margin-top:8px">Expense rows</div>
+    <div class="dens-pick">
+      ${densOpt('a', 'Comfortable', [12, 12, 12])}
+      ${densOpt('b', 'Compact', [7, 7, 7, 7, 7])}
+      ${densOpt('c', 'Ledger', [4, 4, 4, 4, 4, 4, 4])}
+    </div>
+    <div class="group-label">Google Sheet</div>
+    ${on ? `
+      <div class="status-card">Connected to <b>${esc((state.sync.sheetName || 'your sheet').trim())}</b><br/>
+        Last synced <b>${timeAgo(state.sync.lastSync)}</b> · ${(state.sheetTx || []).length} entries
+        ${q ? `<br/>Waiting to sync: <b>${q} change${q > 1 ? 's' : ''}</b>` : ''}
+        ${syncError ? `<br/><span style="color:var(--red)">${esc(syncError)}</span>` : ''}</div>
+      <button class="btn" onclick="syncNow(true)">Sync now</button>
+      <button class="btn danger" onclick="disconnectSheet()">Disconnect</button>`
+    : `
+      <div class="note">Connect your expense sheet once. Every expense you add here is written to the sheet, and the sheet's full history shows here and in Charts.
+        <ol><li>Follow <a href="#" onclick="openSetupGuide();return false">the setup guide</a> to add the script to your Google account.</li>
+        <li>Deploy it as a Web app (Execute as: Me, Access: Anyone).</li><li>Paste the Web app URL below.</li></ol></div>
+      <div class="form-card"><div class="field block"><input id="syncUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(urlVal)}" /></div></div>
+      <button class="btn" id="connectBtn" onclick="connectSheet()">Connect</button>`}
+    <div class="note" style="margin-top:22px;text-align:center">Expensify · data stays on your phone${on ? ' and in your sheet' : ''}</div>`;
+}
+
+function setDensity(k) {
+  state.density = k;
+  saveState();
+  renderSettings();
+  renderExpenses();
+  showToast({ a: 'Comfortable rows', b: 'Compact rows', c: 'Ledger rows' }[k]);
 }
 
 function openSetupGuide() {
@@ -562,14 +726,14 @@ function renderCharts() {
 
   root.innerHTML = `
     <div class="kpis">
-      <div class="kpi"><div class="kpi-label">Saved</div><div class="kpi-val" style="color:${savedPct >= 0 ? 'var(--gold)' : 'var(--red)'}">${s.income ? savedPct.toFixed(1) + '%' : '—'}</div></div>
-      <div class="kpi"><div class="kpi-label">Biggest spend</div><div class="kpi-val" style="font-size:15px;padding-top:4px">${top ? esc(top.name) : '—'}</div></div>
+      <div class="kpi glass"><div class="kpi-label">Saved</div><div class="kpi-val" style="color:${savedPct >= 0 ? 'var(--green)' : 'var(--red)'}">${s.income ? savedPct.toFixed(1) + '%' : '—'}</div></div>
+      <div class="kpi glass"><div class="kpi-label">Biggest spend</div><div class="kpi-val small">${top ? esc(top.name) : '—'}</div></div>
     </div>
 
-    <div class="chart-card">
-      <div class="chart-title">Where the money went</div>
-      <div class="chart-sub">${monthLabel(activeMonth)} · tap a slice or row</div>
-      ${total ? donutSvg(slices, total) : '<div class="sms-done">No spending this month</div>'}
+    <div class="card glass">
+      <div class="card-title">Where the money went</div>
+      <div class="card-sub">${monthLabel(activeMonth)} · tap a slice or row</div>
+      ${total ? donutSvg(slices, total) : '<div class="muted-center">No spending this month</div>'}
       <div class="legend-list">${slices.map(x => `
         <div class="legend-row${donutSel && donutSel !== x.name ? ' dim' : ''}${donutSel === x.name ? ' sel' : ''}" data-cat="${esc(x.name)}">
           <span class="swatch" style="background:${x.color}"></span>
@@ -578,16 +742,16 @@ function renderCharts() {
           <span class="legend-pct">${Math.round(x.value / total * 100)}%</span>
         </div>`).join('')}
       </div>
-      ${restCats.length ? `<div class="chart-sub" style="margin:6px 4px 0">Everything else: ${esc(restCats.join(', '))}</div>` : ''}
+      ${restCats.length ? `<div class="card-sub" style="margin:8px 2px 0">Everything else: ${esc(restCats.join(', '))}</div>` : ''}
     </div>
 
-    <div class="chart-card">
-      <div class="chart-title">Income vs money paid out</div>
-      <div class="chart-sub">By month · paid out = bank / UPI / cash</div>
+    <div class="card glass">
+      <div class="card-title">Income vs money paid out</div>
+      <div class="card-sub">By month · paid out = bank / UPI / cash</div>
       <div class="legend-inline"><span><i class="swatch" style="background:${SERIES[0]}"></i>Income</span><span><i class="swatch" style="background:${SERIES[1]}"></i>Paid out</span></div>
-      ${monthData.length ? barsSvg(monthData) : '<div class="sms-done">No data yet</div>'}
-      <div class="bar-tip" id="barTip">${barTipHtml(monthData.find(d => d.m === (barSel || activeMonth)))}</div>
-      <button class="toggle-link" onclick="showTable=!showTable;renderCharts()">${showTable ? 'Hide table' : 'Show as table'}</button>
+      ${monthData.length ? barsSvg(monthData) : '<div class="muted-center">No data yet</div>'}
+      <div class="tip" id="barTip">${barTipHtml(monthData.find(d => d.m === (barSel || activeMonth)))}</div>
+      <button class="toggle" onclick="showTable=!showTable;renderCharts()">${showTable ? 'Hide table' : 'Show as table'}</button>
       ${showTable ? `<table class="mini-table"><tr><th>Month</th><th>Income</th><th>Paid out</th><th>Spent</th><th>Left</th></tr>
         ${monthData.slice().reverse().map(d => `<tr><td>${monthLabel(d.m)}</td><td>₹${fmt(d.income)}</td><td>₹${fmt(d.paid)}</td><td>₹${fmt(d.spent)}</td><td class="${d.left < 0 ? 'neg' : ''}">${d.left < 0 ? '-' : ''}₹${fmt(Math.abs(d.left))}</td></tr>`).join('')}
       </table>` : ''}
@@ -605,7 +769,7 @@ function renderCharts() {
 function barTipHtml(d) {
   if (!d) return 'Tap a month to see its numbers.';
   return `<b>${monthLabel(d.m)}</b> · Income <b>₹${fmt(d.income)}</b> · Paid out <b>₹${fmt(d.paid)}</b><br/>
-    Left over <b style="color:${d.left < 0 ? 'var(--red)' : 'var(--gold)'}">${d.left < 0 ? '-' : ''}₹${fmt(Math.abs(d.left))}</b>`;
+    Left over <b style="color:${d.left < 0 ? 'var(--red)' : 'var(--green)'}">${d.left < 0 ? '-' : ''}₹${fmt(Math.abs(d.left))}</b>`;
 }
 
 function donutSvg(slices, total) {
@@ -618,15 +782,15 @@ function donutSvg(slices, total) {
     const d = frac >= 0.9999 ? ringPath(cx, cy, R, r) : arcPath(cx, cy, R, r, a0, a1);
     a0 = a1;
     const dim = donutSel && donutSel !== x.name;
-    return `<path d="${d}" fill="${x.color}" stroke="#1a1916" stroke-width="2" stroke-linejoin="round" opacity="${dim ? 0.3 : 1}" data-cat="${esc(x.name)}" style="cursor:pointer"/>`;
+    return `<path d="${d}" fill="${x.color}" stroke="#16181e" stroke-width="2" stroke-linejoin="round" opacity="${dim ? 0.3 : 1}" data-cat="${esc(x.name)}" style="cursor:pointer"/>`;
   }).join('');
   const label = sel ? sel.name : 'Total spent';
   const value = sel ? sel.value : total;
   return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spending by category">
     ${paths}
-    <text x="${cx}" y="${cy - 6}" text-anchor="middle" font-size="11" fill="#8a8680">${esc(label.length > 22 ? label.slice(0, 21) + '…' : label)}</text>
-    <text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="19" font-weight="700" fill="#f0ece4" style="font-family:'Playfair Display',serif">₹${fmt(value)}</text>
-    ${sel ? `<text x="${cx}" y="${cy + 32}" text-anchor="middle" font-size="11" fill="#8a8680">${Math.round(value / total * 100)}% of spending</text>` : ''}
+    <text x="${cx}" y="${cy - 6}" text-anchor="middle" font-size="11" fill="rgba(235,235,245,0.6)">${esc(label.length > 22 ? label.slice(0, 21) + '…' : label)}</text>
+    <text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="19" font-weight="700" fill="#f5f5f7" style="letter-spacing:-0.5px">₹${fmt(value)}</text>
+    ${sel ? `<text x="${cx}" y="${cy + 32}" text-anchor="middle" font-size="11" fill="rgba(235,235,245,0.6)">${Math.round(value / total * 100)}% of spending</text>` : ''}
   </svg>`;
 }
 
@@ -653,8 +817,8 @@ function barsSvg(data) {
 
   let grid = '';
   for (let v = 0; v <= top + 1; v += step) {
-    grid += `<line x1="${padL}" x2="${W - 4}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="#2e2c29" stroke-width="1"/>
-      <text x="${padL - 6}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#8a8680">${v ? '₹' + fmtShort(v) : '0'}</text>`;
+    grid += `<line x1="${padL}" x2="${W - 4}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+      <text x="${padL - 6}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="rgba(235,235,245,0.6)">${v ? '₹' + fmtShort(v) : '0'}</text>`;
   }
   const bars = data.map((d, i) => {
     const x0 = padL + i * slot + slot / 2;
@@ -666,8 +830,8 @@ function barsSvg(data) {
       <rect x="${x0 - slot / 2}" y="${padT}" width="${slot}" height="${plotH + padB}" fill="transparent"/>
       ${barRect(x0 - bw - 1, y(d.income), bw, padT + plotH - y(d.income), SERIES[0], dim)}
       ${barRect(x0 + 1, y(d.paid), bw, padT + plotH - y(d.paid), SERIES[1], dim)}
-      <text x="${x0}" y="${padT + plotH + 14}" text-anchor="middle" font-size="10" fill="${d.m === sel ? '#f0ece4' : '#8a8680'}">${lbl}</text>
-      ${yearLbl ? `<text x="${x0}" y="${padT + plotH + 26}" text-anchor="middle" font-size="9" fill="#4a4844">${yearLbl}</text>` : ''}
+      <text x="${x0}" y="${padT + plotH + 14}" text-anchor="middle" font-size="10" fill="${d.m === sel ? '#f5f5f7' : 'rgba(235,235,245,0.6)'}">${lbl}</text>
+      ${yearLbl ? `<text x="${x0}" y="${padT + plotH + 26}" text-anchor="middle" font-size="9" fill="rgba(235,235,245,0.3)">${yearLbl}</text>` : ''}
     </g>`;
   }).join('');
   return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Income and money paid out by month">${grid}${bars}</svg>`;
@@ -891,47 +1055,35 @@ function renderSMS() {
   const list = document.getElementById('smsList');
   const pending = smsResults.filter(s => s.status === 'pending');
   updateBadge();
-
   if (!smsScanned) { list.innerHTML = ''; return; }
-  if (pending.length === 0) {
-    list.innerHTML = `<div class="sms-done">✅ All detected expenses have been reviewed!</div>`;
-    return;
-  }
+  if (pending.length === 0) { list.innerHTML = `<div class="sms-done">✓ All detected expenses reviewed</div>`; return; }
 
-  list.innerHTML = `<div class="sms-hint">Found <strong>${pending.length} possible expense${pending.length > 1 ? 's' : ''}</strong>. Edit if needed, then add or ignore each one.
-    <div class="sms-bulk">
-      <button class="btn-add" onclick="addAllSMS()">Add all new</button>
-      <button class="btn-ignore" onclick="ignoreAllSMS()">Ignore all</button>
-    </div></div>`;
+  list.innerHTML = `<div class="sms-hint glass">Found <b>${pending.length} possible expense${pending.length > 1 ? 's' : ''}</b>. Check the details, then add or ignore.
+    <div class="sms-bulk"><button class="b-add" onclick="addAllSMS()">Add all new</button><button class="b-ign" onclick="ignoreAllSMS()">Ignore all</button></div></div>`;
 
   pending.forEach(sms => {
     const d = sms.detected;
     const dup = isDuplicate(d);
     sms.dup = dup;
     const card = document.createElement('div');
-    card.className = 'sms-card';
+    card.className = 'sms-card glass';
     card.id = 'smscard_' + sms.id;
     card.innerHTML = `
       <div class="sms-sender">${esc(sms.sender)}</div>
       <div class="sms-body">${esc(sms.body)}</div>
-      ${dup ? '<div class="sms-dup">⚠ Looks like this is already in your expenses</div>' : ''}
+      ${dup ? '<div class="sms-dup">⚠︎ Looks like this is already in your expenses</div>' : ''}
       <div class="sms-edit">
-        <input class="form-input sm full" data-f="desc" value="${esc(d.desc)}" />
-        <input class="form-input sm" data-f="amount" type="number" inputmode="decimal" value="${d.amount}" />
-        <input class="form-input sm" data-f="date" type="date" value="${esc(d.date)}" />
-        <select class="form-select sm" data-f="category">${categoryOptions(d.category)}</select>
-        <select class="form-select sm" data-f="paidBy">
-          <option value="${BANK}"${d.paidBy !== CARD ? ' selected' : ''}>🏦 Bank / UPI</option>
-          <option value="${CARD}"${d.paidBy === CARD ? ' selected' : ''}>💳 Credit card</option>
-        </select>
+        <div class="field"><label>Name</label><input data-f="desc" value="${esc(d.desc)}" /></div>
+        <div class="field"><label>Amount</label><input data-f="amount" type="number" inputmode="decimal" value="${d.amount}" /></div>
+        <div class="field"><label>Date</label><input data-f="date" type="date" value="${esc(d.date)}" /></div>
+        <div class="field"><label>Category</label><select data-f="category">${categoryOptions(d.category)}</select></div>
+        <div class="field"><label>Paid by</label><select data-f="paidBy">
+          <option value="${BANK}"${d.paidBy !== CARD ? ' selected' : ''}>Bank / UPI</option>
+          <option value="${CARD}"${d.paidBy === CARD ? ' selected' : ''}>Credit card</option></select></div>
       </div>
-      <div class="sms-actions">
-        <button class="btn-add">✓ Add to Expenses</button>
-        <button class="btn-ignore">Ignore</button>
-      </div>
-    `;
-    card.querySelector('.btn-add').onclick = () => addSMSExpense(sms.id);
-    card.querySelector('.btn-ignore').onclick = () => ignoreSMS(sms.id);
+      <div class="sms-actions"><button class="b-add">Add</button><button class="b-ign">Ignore</button></div>`;
+    card.querySelector('.b-add').onclick = () => addSMSExpense(sms.id);
+    card.querySelector('.b-ign').onclick = () => ignoreSMS(sms.id);
     list.appendChild(card);
   });
 }
@@ -993,21 +1145,23 @@ function updateBadge() {
   const pending = smsResults.filter(s => s.status === 'pending').length;
   const badge = document.getElementById('smsBadge');
   badge.textContent = pending;
-  badge.style.display = pending > 0 ? 'inline' : 'none';
+  badge.style.display = pending > 0 ? 'flex' : 'none';
 }
 
 // ---- View switching ----
 function showView(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + id));
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === id));
-  document.querySelector('.fab').style.display = id === 'charts' ? 'none' : 'flex';
   if (id === 'charts') renderCharts();
+  if (id === 'settings') renderSettings();
+  window.scrollTo(0, 0);
 }
 
-// Android back button: close dialogs / return to Expenses before exiting
 window.handleBack = function () {
-  if (document.getElementById('settingsOverlay').classList.contains('open')) { closeSettings(); return true; }
+  if (document.getElementById('drawer').classList.contains('open')) { closeDrawer(); return true; }
+  if (document.getElementById('incomeOverlay').classList.contains('open')) { closeIncome(); return true; }
   if (document.getElementById('modalOverlay').classList.contains('open')) { closeModal(); return true; }
+  if (openSwipe) { openSwipe._close(); return true; }
   if (!document.getElementById('view-expenses').classList.contains('active')) { showView('expenses'); return true; }
   return false;
 };
@@ -1017,10 +1171,7 @@ let toastTimer;
 function showToast(msg, error) {
   const t = document.getElementById('toast');
   t.textContent = msg;
-  t.style.background = error ? '#e05252' : '#5db87a';
-  t.style.whiteSpace = msg.length > 40 ? 'normal' : 'nowrap';
-  t.style.width = msg.length > 40 ? '86%' : '';
-  t.style.textAlign = 'center';
+  t.classList.toggle('error', !!error);
   t.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('show'), error ? 4000 : 2200);

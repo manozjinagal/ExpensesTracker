@@ -1,13 +1,13 @@
-# Connect Kharcha to your Google Sheet
+# Connect Expensify to your Google Sheet
 
-Once connected, every expense you add in Kharcha is written to your **Monthly Expenses** sheet, and everything in the sheet, including your full history, shows up in the app and its Charts. This takes about 5 minutes, once.
+Once connected, every expense you add in Expensify is written to your **Monthly Expenses** sheet, and everything in the sheet, including your full history, shows up in the app and its Charts. This takes about 5 minutes, once.
 
 > Use a computer if you can. On a phone, open Chrome, tap **⋮**, and tick **Desktop site** before step 1.
 
 ## 1. Create the script
 
 1. Go to **[script.google.com](https://script.google.com/home)** and sign in with the Google account that owns the sheet.
-2. Click **New project**. Rename it (top left) to `Kharcha sync`.
+2. Click **New project**. Rename it (top left) to `Expensify sync`.
 3. Delete the sample code in `Code.gs`, then copy **all** of [`apps-script/Code.gs`](apps-script/Code.gs) (open it → **Raw** → select all → copy) and paste it in.
 4. Click **💾 Save**.
 
@@ -19,12 +19,12 @@ The script already points to your sheet (`SHEET_ID` at the top).
 2. Click the ⚙ next to "Select type" and choose **Web app**.
 3. Set **Execute as: Me** and **Who has access: Anyone**.
 4. Click **Deploy**, then **Authorize access** and pick your account.
-5. Google shows **"Google hasn't verified this app"**, because it's your own script, not a published app. Click **Advanced → Go to Kharcha sync (unsafe) → Allow**.
+5. Google shows **"Google hasn't verified this app"**, because it's your own script, not a published app. Click **Advanced → Go to Expensify sync (unsafe) → Allow**.
 6. Copy the **Web app URL** (it ends in `/exec`).
 
 ## 3. Connect the app
 
-In Kharcha, tap the **Connect sheet** pill at the top, paste the URL, and tap **Connect**.
+In Expensify, tap the **Connect sheet** pill at the top, paste the URL, and tap **Connect**.
 
 ## How it works
 

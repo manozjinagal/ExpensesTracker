@@ -1,19 +1,21 @@
-# Kharcha — Expense Tracker (Android)
+# Expensify — Expense Tracker (Android)
 
-A personal expense tracker for Android. Add expenses by hand, or **share a bank SMS to Kharcha** (HDFC, ICICI, SBI, Axis, Kotak, Paytm, UPI…) and it fills in the amount, merchant, date and category for you to confirm.
+_Formerly "Kharcha". Personal app; not affiliated with Expensify, Inc._
+
+A personal expense tracker for Android. Add expenses by hand, or **share a bank SMS to Expensify** (HDFC, ICICI, SBI, Axis, Kotak, Paytm, UPI…) and it fills in the amount, merchant, date and category for you to confirm.
 
 All data stays on your phone. The app needs no SMS permission: Google Play Protect blocks sideloaded apps that ask to read SMS, so messages come in via the Share menu or copy-paste instead.
 
 ## Google Sheet sync
 
-Kharcha syncs two-way with your Google Sheet: expenses added in the app are written to the month tab, and the sheet's full history (with charts) shows in the app. One-time setup: **[SHEET_SYNC.md](SHEET_SYNC.md)**.
+Expensify syncs two-way with your Google Sheet: expenses added in the app are written to the month tab, and the sheet's full history (with charts) shows in the app. One-time setup: **[SHEET_SYNC.md](SHEET_SYNC.md)**.
 
 ## Install
 
 1. Open the [latest release](../../releases/latest) on your phone.
-2. Download `Kharcha-v1.0.N.apk` and open it.
+2. Download `Expensify-v1.0.N.apk` and open it.
 3. If asked, allow your browser / file manager to "install unknown apps".
-4. To add an expense from SMS: in your Messages app, long-press a bank SMS → **Share** → **Kharcha**. Or copy several SMS and paste them into **SMS Import**.
+4. To add an expense from SMS: in your Messages app, long-press a bank SMS → **Share** → **Expensify**. Or copy several SMS and paste them into **SMS Import**.
 
 ## How it's built
 
