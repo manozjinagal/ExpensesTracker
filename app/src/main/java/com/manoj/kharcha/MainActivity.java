@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
@@ -44,11 +43,12 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        getWindow().setStatusBarColor(Color.parseColor("#07080b"));
-        getWindow().setNavigationBarColor(Color.parseColor("#07080b"));
+        // Bar colours come from the theme (values / values-night), which follows
+        // the system light or dark setting, as does the page's prefers-color-scheme.
+        int bg = getColor(R.color.bg);
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#07080b"));
+        web.setBackgroundColor(bg);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);

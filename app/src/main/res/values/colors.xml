@@ -1,4 +1,5 @@
 <resources>
-    <color name="bg">#07080B</color>
-    <color name="gold">#0A84FF</color>
+    <!-- systemGroupedBackground (light) -->
+    <color name="bg">#F2F2F7</color>
+    <color name="gold">#007AFF</color>
 </resources>
