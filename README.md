@@ -4,6 +4,10 @@ A personal expense tracker for Android. Add expenses by hand, or **share a bank 
 
 All data stays on your phone. The app needs no SMS permission: Google Play Protect blocks sideloaded apps that ask to read SMS, so messages come in via the Share menu or copy-paste instead.
 
+## Google Sheet sync
+
+Kharcha syncs two-way with your Google Sheet: expenses added in the app are written to the month tab, and the sheet's full history (with charts) shows in the app. One-time setup: **[SHEET_SYNC.md](SHEET_SYNC.md)**.
+
 ## Install
 
 1. Open the [latest release](../../releases/latest) on your phone.
@@ -15,6 +19,7 @@ All data stays on your phone. The app needs no SMS permission: Google Play Prote
 
 - `app/src/main/assets/` — the app UI (HTML/CSS/JS), data kept in on-device storage.
 - `app/src/main/java/.../MainActivity.java` — hosts the UI in a WebView, receives shared text (`ACTION_SEND`) and exposes `window.AndroidApp` for shared text and the clipboard.
+- `apps-script/Code.gs` — the Google Apps Script web app that reads and writes the sheet (tests in `apps-script/test`, run with `node apps-script/test/test.js`).
 - `.github/workflows/build-apk.yml` — every push to `main` builds the APK and publishes it as a GitHub Release.
 
 ## Signing key (so updates install over the old version)

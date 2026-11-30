@@ -584,13 +584,84 @@
   .sms-import textarea { resize: vertical; font-size: 14px; line-height: 1.4; }
   .link-btn { background: none; border: none; color: var(--text-muted); font-size: 12px; text-decoration: underline; margin-top: 10px; cursor: pointer; padding: 4px 0; }
   .sms-list { padding-top: 6px !important; }
+
+  /* ---- v2: sync, charts, settings ---- */
+  .header { justify-content: space-between; align-items: center; }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .header-actions { display: flex; align-items: center; gap: 8px; }
+  .sync-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; color: var(--text-dim); border: 1px solid var(--border);
+    border-radius: 14px; padding: 5px 10px; background: var(--surface); cursor: pointer;
+    letter-spacing: 0; text-transform: none; font-weight: 500; white-space: nowrap;
+  }
+  .header .sync-pill span { font-size: 11px; letter-spacing: 0; text-transform: none; color: inherit; font-weight: 500; }
+  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; }
+  .sync-pill.ok .sync-dot { background: var(--green); }
+  .sync-pill.busy .sync-dot { background: var(--gold); animation: pulse 1s infinite; }
+  .sync-pill.err .sync-dot { background: var(--red); }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+  .icon-btn { background: none; border: 1px solid var(--border); color: var(--text-dim); border-radius: 10px; width: 34px; height: 30px; font-size: 15px; cursor: pointer; }
+
+  .summary { grid-template-columns: 1fr 1fr 1fr; }
+  .sum-sub { font-size: 10px; color: var(--text-muted); margin-top: 3px; }
+
+  .expense-icon { background: rgba(255,255,255,0.05); }
+  .tag-card { display: inline-block; font-size: 10px; color: var(--gold); border: 1px solid var(--gold-dim); border-radius: 6px; padding: 0 5px; margin-left: 6px; }
+  .pending-dot { display: inline-block; font-size: 10px; color: var(--gold); margin-left: 6px; }
+  .expense-cat { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .date-total { float: right; letter-spacing: 0; }
+
+  /* Charts */
+  .charts { padding: 4px 20px 110px; }
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-top: 16px; }
+  .chart-title { font-family: 'Playfair Display', serif; font-size: 17px; color: var(--text); margin-bottom: 2px; }
+  .chart-sub { font-size: 12px; color: var(--text-dim); margin-bottom: 12px; }
+  .chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart-svg text { font-family: 'DM Sans', sans-serif; }
+  .legend-list { margin-top: 12px; }
+  .legend-row { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+  .legend-row.dim { opacity: 0.45; }
+  .legend-row.sel { background: var(--surface2); }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+  .legend-name { flex: 1; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .legend-val { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .legend-pct { color: var(--text-dim); width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+  .legend-inline { display: flex; gap: 16px; font-size: 12px; color: var(--text-dim); margin-bottom: 8px; }
+  .legend-inline span { display: inline-flex; align-items: center; gap: 6px; }
+  .bar-tip { min-height: 38px; font-size: 12px; color: var(--text-dim); background: var(--surface2); border-radius: 8px; padding: 8px 10px; margin-top: 10px; line-height: 1.5; }
+  .bar-tip b { color: var(--text); font-weight: 600; }
+  .mini-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; font-variant-numeric: tabular-nums; }
+  .mini-table th { color: var(--text-muted); font-weight: 500; text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+  .mini-table td { color: var(--text-dim); text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+  .mini-table th:first-child, .mini-table td:first-child { text-align: left; }
+  .mini-table td.neg { color: var(--red); }
+  .toggle-link { background: none; border: none; color: var(--gold-dim); font-size: 12px; margin-top: 8px; cursor: pointer; padding: 4px 0; }
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+  .kpi-label { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-muted); }
+  .kpi-val { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 700; margin-top: 4px; }
+
+  /* Settings */
+  .settings-text { font-size: 13px; color: var(--text-dim); line-height: 1.55; margin-bottom: 14px; }
+  .settings-text ol { padding-left: 18px; margin-top: 6px; }
+  .settings-text a { color: var(--gold); }
+  .status-box { background: var(--surface2); border-radius: 10px; padding: 12px 14px; font-size: 13px; color: var(--text-dim); margin-bottom: 14px; line-height: 1.5; }
+  .status-box b { color: var(--text); }
+  .modal { max-height: 92vh; overflow-y: auto; }
+  .form-row.three { grid-template-columns: 1fr 1fr; }
 </style>
 </head>
 <body>
 
 <div class="header">
-  <h1>Kharcha</h1>
-  <span>Expense Tracker</span>
+  <div class="brand">
+    <h1>Kharcha</h1>
+  </div>
+  <div class="header-actions">
+    <button class="sync-pill" id="syncPill" onclick="openSettings()"><span class="sync-dot"></span><span id="syncText">Not synced</span></button>
+    <button class="icon-btn" id="refreshBtn" onclick="syncNow(true)" aria-label="Sync now">↻</button>
+  </div>
 </div>
 
 <!-- Month Bar -->
@@ -599,7 +670,7 @@
 <!-- Income Row -->
 <div class="income-row">
   <span class="income-label">Monthly Income ₹</span>
-  <input class="income-input" id="incomeInput" type="number" placeholder="0" />
+  <input class="income-input" id="incomeInput" type="number" inputmode="numeric" placeholder="0" />
   <button class="income-save" onclick="saveIncome()">Save</button>
 </div>
 
@@ -610,24 +681,32 @@
     <div class="sum-value income" id="sumIncome">₹0</div>
   </div>
   <div class="sum-card">
-    <div class="sum-label">Expenses</div>
+    <div class="sum-label">Spent</div>
     <div class="sum-value expense" id="sumExpense">₹0</div>
+    <div class="sum-sub" id="sumCard"></div>
   </div>
   <div class="sum-card">
-    <div class="sum-label">Balance</div>
+    <div class="sum-label">Left over</div>
     <div class="sum-value balance" id="sumBalance">₹0</div>
+    <div class="sum-sub" id="sumSaved"></div>
   </div>
 </div>
 
 <!-- Tabs -->
 <div class="tabs">
-  <div class="tab active" onclick="showView('expenses', this)">Expenses</div>
-  <div class="tab" onclick="showView('sms', this)">SMS Import <span class="sms-badge" id="smsBadge">0</span></div>
+  <div class="tab active" data-view="expenses" onclick="showView('expenses')">Expenses</div>
+  <div class="tab" data-view="charts" onclick="showView('charts')">Charts</div>
+  <div class="tab" data-view="sms" onclick="showView('sms')">SMS Import <span class="sms-badge" id="smsBadge">0</span></div>
 </div>
 
 <!-- Expenses View -->
 <div class="view active" id="view-expenses">
   <div class="expense-list" id="expenseList"></div>
+</div>
+
+<!-- Charts View -->
+<div class="view" id="view-charts">
+  <div class="charts" id="charts"></div>
 </div>
 
 <!-- SMS View -->
@@ -648,20 +727,20 @@
 <button class="fab" onclick="openModal()">+</button>
 
 <!-- Add Expense Modal -->
-<div class="modal-overlay" id="modalOverlay" onclick="closeModalOutside(event)">
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
   <div class="modal">
     <div class="modal-handle"></div>
     <h2>Add Expense</h2>
 
     <div class="form-group">
       <label class="form-label">Purpose / Description</label>
-      <input class="form-input" id="fDesc" type="text" placeholder="e.g. Home Loan EMI, Grocery..." />
+      <input class="form-input" id="fDesc" type="text" placeholder="e.g. Home Loan EMI, Sabji..." />
     </div>
 
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">Amount (₹)</label>
-        <input class="form-input" id="fAmount" type="number" placeholder="0" />
+        <input class="form-input" id="fAmount" type="number" inputmode="decimal" placeholder="0" />
       </div>
       <div class="form-group">
         <label class="form-label">Date</label>
@@ -671,19 +750,49 @@
 
     <div class="form-group">
       <label class="form-label">Category</label>
-      <select class="form-select" id="fCat">
-        <option value="food">🍽️ Food & Grocery</option>
-        <option value="home">🏠 Home & Rent</option>
-        <option value="transport">🚗 Transport & Fuel</option>
-        <option value="health">💊 Health & Medicine</option>
-        <option value="utility">💡 Utilities & Bills</option>
-        <option value="savings">🏦 Savings & EMI</option>
-        <option value="other">📦 Other</option>
+      <select class="form-select" id="fCat"></select>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Paid by</label>
+      <select class="form-select" id="fPaid">
+        <option value="Bank / UPI">🏦 Bank / UPI / Cash</option>
+        <option value="Credit card">💳 Credit card</option>
       </select>
     </div>
 
-    <button class="btn-primary" onclick="addExpense()">Add Expense</button>
+    <button class="btn-primary" onclick="addExpenseFromForm()">Add Expense</button>
     <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+  </div>
+</div>
+
+<!-- Sync Settings Modal -->
+<div class="modal-overlay" id="settingsOverlay" onclick="if(event.target===this)closeSettings()">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2>Google Sheet Sync</h2>
+    <div class="status-box" id="syncStatusBox"></div>
+    <div id="syncSetup">
+      <div class="settings-text">
+        Connect your expense sheet once. After that, every expense you add here is written to the sheet,
+        and everything in the sheet (including its history) shows up here and in Charts.
+        <ol>
+          <li>Open <a href="#" onclick="openSetupGuide();return false">the setup guide</a> and copy the script into a new Apps Script project.</li>
+          <li>Deploy it as a <b>Web app</b> (Execute as: Me, Access: Anyone).</li>
+          <li>Paste the Web app URL below.</li>
+        </ol>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Web app URL</label>
+        <input class="form-input" id="syncUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" />
+      </div>
+      <button class="btn-primary" id="connectBtn" onclick="connectSheet()">Connect</button>
+    </div>
+    <div id="syncConnected" style="display:none">
+      <button class="btn-primary" onclick="syncNow(true)">↻ Sync now</button>
+      <button class="btn-secondary" onclick="disconnectSheet()">Disconnect</button>
+    </div>
+    <button class="btn-secondary" onclick="closeSettings()">Close</button>
   </div>
 </div>
 
