@@ -1,21 +1,20 @@
 # Kharcha — Expense Tracker (Android)
 
-A personal expense tracker for Android. Add expenses by hand or let it **scan your bank SMS** (HDFC, ICICI, SBI, Axis, Kotak, Paytm, UPI…) and suggest expenses for you to confirm.
+A personal expense tracker for Android. Add expenses by hand, or **share a bank SMS to Kharcha** (HDFC, ICICI, SBI, Axis, Kotak, Paytm, UPI…) and it fills in the amount, merchant, date and category for you to confirm.
 
-All data stays on your phone. SMS are read on-device only and never uploaded anywhere.
+All data stays on your phone. The app needs no SMS permission: Google Play Protect blocks sideloaded apps that ask to read SMS, so messages come in via the Share menu or copy-paste instead.
 
 ## Install
 
 1. Open the [latest release](../../releases/latest) on your phone.
 2. Download `Kharcha-v1.0.N.apk` and open it.
 3. If asked, allow your browser / file manager to "install unknown apps".
-4. In the app, open **SMS Scan → Scan SMS for Expenses** and allow the SMS permission.
-   - If Android says the permission is a **restricted setting**, go to *Settings → Apps → Kharcha → ⋮ → Allow restricted settings*, then try again.
+4. To add an expense from SMS: in your Messages app, long-press a bank SMS → **Share** → **Kharcha**. Or copy several SMS and paste them into **SMS Import**.
 
 ## How it's built
 
 - `app/src/main/assets/` — the app UI (HTML/CSS/JS), data kept in on-device storage.
-- `app/src/main/java/.../MainActivity.java` — hosts the UI in a WebView and exposes `window.AndroidSMS` to read the SMS inbox (last 90 days).
+- `app/src/main/java/.../MainActivity.java` — hosts the UI in a WebView, receives shared text (`ACTION_SEND`) and exposes `window.AndroidApp` for shared text and the clipboard.
 - `.github/workflows/build-apk.yml` — every push to `main` builds the APK and publishes it as a GitHub Release.
 
 ## Signing key (so updates install over the old version)

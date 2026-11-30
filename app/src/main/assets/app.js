@@ -1,15 +1,14 @@
 // Kharcha — Expense Tracker
-// Runs inside the Android app's WebView. When the native bridge `AndroidSMS`
-// is present, "Scan SMS" reads real bank messages from the phone; in a normal
-// browser it falls back to a demo set of sample messages.
+// Runs inside the Android app's WebView. Bank SMS reach the app through
+// Android's Share menu (Messages → Share → Kharcha) or by pasting; the app
+// does not ask for SMS permission, which Play Protect blocks for sideloaded apps.
 
 // ---- State ----
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const now = new Date();
 let activeMonth = now.getMonth();
 let activeYear = now.getFullYear();
-const IS_APP = typeof window.AndroidSMS !== 'undefined';
-const SCAN_DAYS = 90;
+const IS_APP = typeof window.AndroidApp !== 'undefined';
 
 function loadState() {
   try {
@@ -238,9 +237,15 @@ function titleCase(s) {
   return s.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
 }
 
-function bankFromSender(sender) {
+function bankFromSender(sender, body) {
+  if (!sender) {
+    // Pasted text has no sender: look for a bank name in the message itself
+    const m = String(body || '').match(/\b(HDFC|ICICI|SBI|Axis|Kotak|Paytm|PNB|Canara|IDFC|IndusInd|PhonePe|Google ?Pay|GPay|BoB|Bank of Baroda|Union Bank|Yes Bank)\b/i);
+    if (!m) return 'Bank';
+    sender = m[1].replace(/\s+/g, '').replace(/bankofbaroda/i, 'BOB').replace(/googlepay/i, 'GPAY').replace(/yesbank/i, 'YES').replace(/unionbank/i, 'UNION');
+  }
   // Headers look like "VM-HDFCBK" / "AX-ICICIT"; keep the last part
-  const s = String(sender || '').split('-').pop().toUpperCase();
+  const s = String(sender).split('-').pop().toUpperCase();
   const map = { HDFC: 'HDFC', ICICI: 'ICICI', SBI: 'SBI', AXIS: 'Axis', KOTAK: 'Kotak', KOTK: 'Kotak', PAYTM: 'Paytm', PNB: 'PNB', BOB: 'BoB', CANARA: 'Canara', UNION: 'Union Bank', YES: 'Yes Bank', IDFC: 'IDFC', INDUS: 'IndusInd', PHONEPE: 'PhonePe', GPAY: 'GPay' };
   for (const k in map) if (s.includes(k)) return map[k];
   return s || 'Bank';
@@ -279,7 +284,7 @@ function parseBankSms(body, sender) {
     break;
   }
 
-  const bank = bankFromSender(sender);
+  const bank = bankFromSender(sender, t);
   let desc;
   if (merchant) {
     desc = (merchant.includes('@') || merchant !== merchant.toUpperCase()) ? merchant : titleCase(merchant);
@@ -287,7 +292,7 @@ function parseBankSms(body, sender) {
   } else {
     desc = `${bank} payment`;
   }
-  return { desc, amount, category: guessCategory(merchant + ' ' + t) };
+  return { desc, amount, bank, category: guessCategory(merchant + ' ' + t) };
 }
 
 // ---- SMS Scan ----
@@ -303,64 +308,100 @@ const SAMPLE_SMS = [
 let smsResults = [];
 let smsScanned = false;
 
-function scanMessages() {
-  if (!IS_APP) { runDemoScan(); return; }
-  if (!AndroidSMS.hasPermission()) {
-    AndroidSMS.requestPermission(); // answer arrives in window.onSmsPermission
-    return;
-  }
-  runDeviceScan();
+function hashStr(str) {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
 }
 
-window.onSmsPermission = function (granted) {
-  if (granted) runDeviceScan();
-  else renderSmsDenied();
+// Split shared/pasted text into individual messages. Messages are usually
+// separated by blank lines; within a block, a new line that carries its own
+// amount after we already have one starts a new message.
+function splitMessages(text) {
+  const out = [];
+  String(text || '').replace(/\r/g, '').split(/\n\s*\n+/).forEach(block => {
+    let cur = [], curHasAmt = false;
+    block.split('\n').forEach(line => {
+      const hasAmt = /(?:INR|Rs\.?|₹)\s*[\d,]+|\b(?:debited|credited|spent|paid|sent)\s+(?:by|for|of|with)?\s*[\d,]+/i.test(line);
+      if (hasAmt && curHasAmt) { out.push(cur.join(' ')); cur = []; curHasAmt = false; }
+      if (line.trim()) cur.push(line.trim());
+      curHasAmt = curHasAmt || hasAmt;
+    });
+    if (cur.length) out.push(cur.join(' '));
+  });
+  return out.map(x => x.trim()).filter(x => x.length > 10);
+}
+
+const MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+
+function mkDate(d, mo, y) {
+  const today = new Date();
+  let yr = y ? (+y < 100 ? 2000 + +y : +y) : today.getFullYear();
+  let dt = new Date(yr, mo, d);
+  if (!y && dt > today) dt = new Date(yr - 1, mo, d); // "15-Mar" with no year: most recent past one
+  if (isNaN(dt) || dt.getDate() !== d || dt.getMonth() !== mo) return null;
+  return localDateStr(dt);
+}
+
+// Transaction date written in the SMS text; falls back to today
+function dateFromText(t) {
+  let m = t.match(/\b(\d{1,2})[-\/ ]?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:[-\/ ,]+(\d{4}|\d{2})(?!\d|:))?/i);
+  let r = m && mkDate(+m[1], MON[m[2].toLowerCase()], m[3]);
+  if (r) return r;
+  m = t.match(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})(?!\d)/);
+  r = m && mkDate(+m[1], +m[2] - 1, m[3]);
+  return r || localDateStr(new Date());
+}
+
+// Parse shared or pasted text and add any expenses found to the review list
+function importText(text) {
+  const msgs = splitMessages(text);
+  smsResults = smsResults.filter(s => s.status === 'pending');
+  let found = 0;
+  msgs.forEach(body => {
+    const id = 'txt_' + hashStr(body);
+    if (smsResults.some(s => s.id === id)) return;
+    const det = parseBankSms(body, '');
+    if (!det) return;
+    det.date = dateFromText(body);
+    smsResults.unshift({ id, sender: det.bank, body, detected: det, status: 'pending' });
+    found++;
+  });
+  smsScanned = true;
+  renderSMS();
+  if (found) showToast(`Found ${found} expense${found > 1 ? 's' : ''}`);
+  else showToast(msgs.length ? 'No expense found in that text' : 'Paste a bank SMS first', true);
+  return found;
+}
+
+function importFromBox() {
+  const box = document.getElementById('smsInput');
+  if (importText(box.value)) box.value = '';
+  box.blur();
+}
+
+function pasteClipboard() {
+  const box = document.getElementById('smsInput');
+  const fill = t => { if (t) { box.value = (box.value ? box.value + '\n\n' : '') + t; } else showToast('Clipboard is empty', true); };
+  if (IS_APP) fill(AndroidApp.getClipboard());
+  else if (navigator.clipboard) navigator.clipboard.readText().then(fill).catch(() => box.focus());
+  else box.focus();
+}
+
+// Text shared into Kharcha from Messages (or any app) via Android's Share menu
+window.onSharedText = function (text) {
+  if (!text) return;
+  showView('sms');
+  document.getElementById('smsInput').value = text;
+  if (importText(text)) document.getElementById('smsInput').value = '';
 };
 
-function runDeviceScan() {
-  let msgs;
-  try { msgs = JSON.parse(AndroidSMS.readSms(SCAN_DAYS) || '[]'); }
-  catch (e) { showToast('Could not read SMS', true); return; }
-
-  smsResults = [];
-  msgs.forEach(m => {
-    const id = 'sms_' + m.id;
-    if (state.smsSeen[id]) return;
-    const det = parseBankSms(m.body, m.address);
-    if (!det) return;
-    det.date = localDateStr(new Date(Number(m.date)));
-    smsResults.push({ id, sender: m.address, body: m.body, detected: det, status: 'pending' });
-  });
-  smsScanned = true;
-  renderSMS();
-  showToast(smsResults.length ? `Found ${smsResults.length} transaction${smsResults.length > 1 ? 's' : ''}` : 'No new transactions found');
-}
-
 function runDemoScan() {
-  smsResults = [];
-  SAMPLE_SMS.forEach((s, i) => {
-    const id = 'demo_' + i;
-    if (state.smsSeen[id]) return;
-    const det = parseBankSms(s.body, s.sender);
-    if (!det) return;
-    det.date = s.date;
-    smsResults.push({ id, sender: s.sender, body: s.body, detected: det, status: 'pending' });
-  });
-  smsScanned = true;
-  renderSMS();
+  importText(SAMPLE_SMS.map(s => s.body).join('\n\n'));
 }
 
 function isDuplicate(det) {
   return state.expenses.some(e => Number(e.amount) === det.amount && e.date === det.date);
-}
-
-function renderSmsDenied() {
-  const list = document.getElementById('smsList');
-  list.innerHTML = `<div class="empty-state"><div class="icon">🔒</div>
-    <p>SMS permission was not granted, so Kharcha can't read bank messages.<br/><br/>
-    Open <b>Settings → Permissions → SMS</b> and allow it. If Android shows
-    "Restricted setting", open App info, tap ⋮ and choose <b>Allow restricted settings</b> first.</p>
-    <button class="btn-secondary" style="max-width:260px;margin:16px auto 0" onclick="AndroidSMS.openAppSettings()">Open App Settings</button></div>`;
 }
 
 function categoryOptions(selected) {
@@ -373,17 +414,13 @@ function renderSMS() {
   const pending = smsResults.filter(s => s.status === 'pending');
   updateBadge();
 
-  if (!smsScanned) {
-    list.innerHTML = `<div class="empty-state"><div class="icon">📨</div><p>Tap "Scan SMS" above to detect expenses from your messages.</p></div>`;
-    return;
-  }
+  if (!smsScanned) { list.innerHTML = ''; return; }
   if (pending.length === 0) {
     list.innerHTML = `<div class="sms-done">✅ All detected expenses have been reviewed!</div>`;
     return;
   }
 
-  const source = IS_APP ? `your bank messages from the last ${SCAN_DAYS} days` : 'sample messages (demo — install the app to read real SMS)';
-  list.innerHTML = `<div class="sms-hint">Found <strong>${pending.length} possible expense${pending.length > 1 ? 's' : ''}</strong> in ${source}. Edit if needed, then add or ignore each one.
+  list.innerHTML = `<div class="sms-hint">Found <strong>${pending.length} possible expense${pending.length > 1 ? 's' : ''}</strong>. Edit if needed, then add or ignore each one.
     <div class="sms-bulk">
       <button class="btn-add" onclick="addAllSMS()">Add all new</button>
       <button class="btn-ignore" onclick="ignoreAllSMS()">Ignore all</button>

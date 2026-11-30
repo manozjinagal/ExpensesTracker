@@ -580,6 +580,10 @@
   .sms-bulk { display: flex; gap: 8px; margin-top: 10px; }
   .sms-bulk button { flex: 1; padding: 8px; font-size: 12px; border-radius: 8px; cursor: pointer; }
   .sms-body { max-height: 4.5em; overflow: hidden; }
+  .sms-import { padding: 16px 20px 0; }
+  .sms-import textarea { resize: vertical; font-size: 14px; line-height: 1.4; }
+  .link-btn { background: none; border: none; color: var(--text-muted); font-size: 12px; text-decoration: underline; margin-top: 10px; cursor: pointer; padding: 4px 0; }
+  .sms-list { padding-top: 6px !important; }
 </style>
 </head>
 <body>
@@ -618,7 +622,7 @@
 <!-- Tabs -->
 <div class="tabs">
   <div class="tab active" onclick="showView('expenses', this)">Expenses</div>
-  <div class="tab" onclick="showView('sms', this)">SMS Scan <span class="sms-badge" id="smsBadge">0</span></div>
+  <div class="tab" onclick="showView('sms', this)">SMS Import <span class="sms-badge" id="smsBadge">0</span></div>
 </div>
 
 <!-- Expenses View -->
@@ -628,13 +632,16 @@
 
 <!-- SMS View -->
 <div class="view" id="view-sms">
-  <button class="scan-btn" onclick="scanMessages()">📱 Scan SMS for Expenses</button>
-  <div class="sms-list" id="smsList">
-    <div class="empty-state">
-      <div class="icon">📨</div>
-      <p>Tap "Scan SMS" above to detect expenses from your messages.</p>
+  <div class="sms-import">
+    <div class="sms-hint">📨 In your <strong>Messages</strong> app, long-press a bank SMS → <strong>Share</strong> → <strong>Kharcha</strong>.<br/>Or copy one or more SMS and paste them here.</div>
+    <textarea class="form-input" id="smsInput" rows="4" placeholder="Paste bank SMS here…"></textarea>
+    <div class="sms-actions" style="margin-top:8px">
+      <button class="btn-add" onclick="importFromBox()">🔍 Detect Expenses</button>
+      <button class="btn-ignore" onclick="pasteClipboard()">📋 Paste</button>
     </div>
+    <button class="link-btn" onclick="runDemoScan()">Try with sample SMS</button>
   </div>
+  <div class="sms-list" id="smsList"></div>
 </div>
 
 <!-- FAB -->
