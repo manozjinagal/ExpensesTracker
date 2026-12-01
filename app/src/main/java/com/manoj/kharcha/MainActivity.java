@@ -4,14 +4,12 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
-import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -53,11 +51,15 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        // Colours come from the theme (values / values-night), which follows the
+        // system light or dark setting, as does the page's prefers-color-scheme.
+        int bg = getColor(R.color.bg);
+
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#07080b"));
+        root.setBackgroundColor(bg);   // shows behind the transparent system bars
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#07080b"));
+        web.setBackgroundColor(bg);
         root.addView(web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
@@ -104,12 +106,6 @@ public class MainActivity extends Activity {
                 v.setPadding(i.left, i.top, i.right, i.bottom);
                 return WindowInsets.CONSUMED;
             });
-            WindowInsetsController c = getWindow().getInsetsController();
-            if (c != null) {
-                // Light icons on the dark app background
-                c.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
-            }
         }
     }
 

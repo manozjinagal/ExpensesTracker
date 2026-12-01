@@ -195,6 +195,7 @@ function buildMonthBar() {
   document.getElementById('navMonth').textContent = MONTHS_LONG[m - 1];
   document.getElementById('navYear').textContent = y;
   document.getElementById('heroMonth').textContent = MONTHS_LONG[m - 1];
+  if (typeof updateNavTitle === 'function') updateNavTitle();
   renderDrawer();
 }
 
@@ -598,7 +599,7 @@ function sheetSettingsHtml(on, q, urlVal) {
       <div class="status-card">Connected to <b>${esc((state.sync.sheetName || 'your sheet').trim())}</b><br/>
         Last synced <b>${timeAgo(state.sync.lastSync)}</b> · ${(state.sheetTx || []).length} entries
         ${q ? `<br/>Waiting to sync: <b>${q} change${q > 1 ? 's' : ''}</b>` : ''}
-        ${syncError ? `<br/><span style="color:var(--red)">${esc(syncError)}</span>` : ''}</div>
+        ${syncError ? `<br/><span style="color:var(--red-text)">${esc(syncError)}</span>` : ''}</div>
       <button class="btn" onclick="syncNow(true)">Sync now</button>
       <button class="btn danger" onclick="disconnectSheet()">Disconnect</button>`
     : `
@@ -617,7 +618,7 @@ function dataSettingsHtml() {
   return `
     <div class="group-label">Your data</div>
     <div class="status-card">${n} expense${n === 1 ? '' : 's'} saved on this phone only.<br/>
-      Last backup: <b${stale && n ? ' style="color:var(--orange)"' : ''}>${last}</b>
+      Last backup: <b${stale && n ? ' style="color:var(--orange-text)"' : ''}>${last}</b>
       ${stale && n ? '<br/>Back up now and then, for example to Google Drive, so a new phone or reinstall doesn\'t lose your expenses.' : ''}</div>
     <button class="btn" onclick="backupData()">Back up</button>
     <button class="btn secondary" onclick="exportCSV('month')">Export ${monthLabel(activeMonth)} to Excel</button>
@@ -914,11 +915,11 @@ function renderCharts() {
 
   root.innerHTML = `
     <div class="kpis">
-      <div class="kpi glass"><div class="kpi-label">Saved</div><div class="kpi-val" style="color:${savedPct >= 0 ? 'var(--green)' : 'var(--red)'}">${s.income ? savedPct.toFixed(1) + '%' : '—'}</div></div>
-      <div class="kpi glass"><div class="kpi-label">Biggest spend</div><div class="kpi-val small">${top ? esc(top.name) : '—'}</div></div>
+      <div class="kpi surface"><div class="kpi-label">Saved</div><div class="kpi-val" style="color:${savedPct >= 0 ? 'var(--green-text)' : 'var(--red-text)'}">${s.income ? savedPct.toFixed(1) + '%' : '—'}</div></div>
+      <div class="kpi surface"><div class="kpi-label">Biggest spend</div><div class="kpi-val small">${top ? esc(top.name) : '—'}</div></div>
     </div>
 
-    <div class="card glass">
+    <div class="card surface">
       <div class="card-title">Where the money went</div>
       <div class="card-sub">${monthLabel(activeMonth)} · tap a slice or row</div>
       ${total ? donutSvg(slices, total) : '<div class="muted-center">No spending this month</div>'}
@@ -933,7 +934,7 @@ function renderCharts() {
       ${restCats.length ? `<div class="card-sub" style="margin:8px 2px 0">Everything else: ${esc(restCats.join(', '))}</div>` : ''}
     </div>
 
-    <div class="card glass">
+    <div class="card surface">
       <div class="card-title">Income vs money paid out</div>
       <div class="card-sub">By month · paid out = bank / UPI / cash</div>
       <div class="legend-inline"><span><i class="swatch" style="background:${SERIES[0]}"></i>Income</span><span><i class="swatch" style="background:${SERIES[1]}"></i>Paid out</span></div>
@@ -957,7 +958,7 @@ function renderCharts() {
 function barTipHtml(d) {
   if (!d) return 'Tap a month to see its numbers.';
   return `<b>${monthLabel(d.m)}</b> · Income <b>₹${fmt(d.income)}</b> · Paid out <b>₹${fmt(d.paid)}</b><br/>
-    Left over <b style="color:${d.left < 0 ? 'var(--red)' : 'var(--green)'}">${d.left < 0 ? '-' : ''}₹${fmt(Math.abs(d.left))}</b>`;
+    Left over <b style="color:${d.left < 0 ? 'var(--red-text)' : 'var(--green-text)'}">${d.left < 0 ? '-' : ''}₹${fmt(Math.abs(d.left))}</b>`;
 }
 
 function donutSvg(slices, total) {
@@ -970,15 +971,15 @@ function donutSvg(slices, total) {
     const d = frac >= 0.9999 ? ringPath(cx, cy, R, r) : arcPath(cx, cy, R, r, a0, a1);
     a0 = a1;
     const dim = donutSel && donutSel !== x.name;
-    return `<path d="${d}" fill="${x.color}" stroke="#16181e" stroke-width="2" stroke-linejoin="round" opacity="${dim ? 0.3 : 1}" data-cat="${esc(x.name)}" style="cursor:pointer"/>`;
+    return `<path d="${d}" fill="${x.color}" class="slice" stroke-width="2" stroke-linejoin="round" opacity="${dim ? 0.3 : 1}" data-cat="${esc(x.name)}" style="cursor:pointer"/>`;
   }).join('');
   const label = sel ? sel.name : 'Total spent';
   const value = sel ? sel.value : total;
   return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spending by category">
     ${paths}
-    <text x="${cx}" y="${cy - 6}" text-anchor="middle" font-size="11" fill="rgba(235,235,245,0.6)">${esc(label.length > 22 ? label.slice(0, 21) + '…' : label)}</text>
-    <text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="19" font-weight="700" fill="#f5f5f7" style="letter-spacing:-0.5px">₹${fmt(value)}</text>
-    ${sel ? `<text x="${cx}" y="${cy + 32}" text-anchor="middle" font-size="11" fill="rgba(235,235,245,0.6)">${Math.round(value / total * 100)}% of spending</text>` : ''}
+    <text x="${cx}" y="${cy - 6}" text-anchor="middle" font-size="13" class="t2">${esc(label.length > 22 ? label.slice(0, 21) + '…' : label)}</text>
+    <text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="22" font-weight="700" class="t1" style="letter-spacing:0.35px">₹${fmt(value)}</text>
+    ${sel ? `<text x="${cx}" y="${cy + 32}" text-anchor="middle" font-size="13" class="t2">${Math.round(value / total * 100)}% of spending</text>` : ''}
   </svg>`;
 }
 
@@ -1005,8 +1006,8 @@ function barsSvg(data) {
 
   let grid = '';
   for (let v = 0; v <= top + 1; v += step) {
-    grid += `<line x1="${padL}" x2="${W - 4}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-      <text x="${padL - 6}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="rgba(235,235,245,0.6)">${v ? '₹' + fmtShort(v) : '0'}</text>`;
+    grid += `<line x1="${padL}" x2="${W - 4}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="grid" stroke-width="0.5"/>
+      <text x="${padL - 6}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="11" class="t2">${v ? '₹' + fmtShort(v) : '0'}</text>`;
   }
   const bars = data.map((d, i) => {
     const x0 = padL + i * slot + slot / 2;
@@ -1018,8 +1019,8 @@ function barsSvg(data) {
       <rect x="${x0 - slot / 2}" y="${padT}" width="${slot}" height="${plotH + padB}" fill="transparent"/>
       ${barRect(x0 - bw - 1, y(d.income), bw, padT + plotH - y(d.income), SERIES[0], dim)}
       ${barRect(x0 + 1, y(d.paid), bw, padT + plotH - y(d.paid), SERIES[1], dim)}
-      <text x="${x0}" y="${padT + plotH + 14}" text-anchor="middle" font-size="10" fill="${d.m === sel ? '#f5f5f7' : 'rgba(235,235,245,0.6)'}">${lbl}</text>
-      ${yearLbl ? `<text x="${x0}" y="${padT + plotH + 26}" text-anchor="middle" font-size="9" fill="rgba(235,235,245,0.3)">${yearLbl}</text>` : ''}
+      <text x="${x0}" y="${padT + plotH + 14}" text-anchor="middle" font-size="10" class="${d.m === sel ? 't1' : 't2'}"${d.m === sel ? ' font-weight="600"' : ''}>${lbl}</text>
+      ${yearLbl ? `<text x="${x0}" y="${padT + plotH + 26}" text-anchor="middle" font-size="10" class="t3">${yearLbl}</text>` : ''}
     </g>`;
   }).join('');
   return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Income and money paid out by month">${grid}${bars}</svg>`;
@@ -1246,7 +1247,7 @@ function renderSMS() {
   if (!smsScanned) { list.innerHTML = ''; return; }
   if (pending.length === 0) { list.innerHTML = `<div class="sms-done">✓ All detected expenses reviewed</div>`; return; }
 
-  list.innerHTML = `<div class="sms-hint glass">Found <b>${pending.length} possible expense${pending.length > 1 ? 's' : ''}</b>. Check the details, then add or ignore.
+  list.innerHTML = `<div class="sms-hint surface">Found <b>${pending.length} possible expense${pending.length > 1 ? 's' : ''}</b>. Check the details, then add or ignore.
     <div class="sms-bulk"><button class="b-add" onclick="addAllSMS()">Add all new</button><button class="b-ign" onclick="ignoreAllSMS()">Ignore all</button></div></div>`;
 
   pending.forEach(sms => {
@@ -1254,7 +1255,7 @@ function renderSMS() {
     const dup = isDuplicate(d);
     sms.dup = dup;
     const card = document.createElement('div');
-    card.className = 'sms-card glass';
+    card.className = 'sms-card surface';
     card.id = 'smscard_' + sms.id;
     card.innerHTML = `
       <div class="sms-sender">${esc(sms.sender)}</div>
@@ -1342,8 +1343,23 @@ function showView(id) {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === id));
   if (id === 'charts') renderCharts();
   if (id === 'settings') renderSettings();
+  document.body.dataset.view = id;
   window.scrollTo(0, 0);
+  updateNavTitle();
 }
+
+// Large title collapses into the nav bar once it scrolls away; the bar turns
+// to glass only when content sits under it (scroll edge effect)
+function updateNavTitle() {
+  const v = document.body.dataset.view;
+  const lt = (v === 'sms' || v === 'settings') ? document.querySelector('#view-' + v + ' .large-title') : document.getElementById('monthTitle');
+  document.getElementById('navInline').textContent = lt === document.getElementById('monthTitle')
+    ? document.getElementById('navMonth').textContent + ' ' + document.getElementById('navYear').textContent
+    : (lt ? lt.textContent.trim() : '');
+  document.getElementById('nav').classList.toggle('scrolled', window.scrollY > 4);
+  document.body.classList.toggle('collapsed', window.scrollY > 40);
+}
+window.addEventListener('scroll', updateNavTitle, { passive: true });
 
 window.handleBack = function () {
   if (document.getElementById('drawer').classList.contains('open')) { closeDrawer(); return true; }
