@@ -4,12 +4,13 @@ plugins {
 
 android {
     namespace 'com.manoj.kharcha'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
-        applicationId 'com.manoj.kharcha'
+        // Play Store build: its own app ID, so it installs next to the personal (sheet-sync) build
+        applicationId 'com.manoj.wealfy'
         minSdk 26
-        targetSdk 34
+        targetSdk 36
         // CI passes the run number so every build can install over the previous one
         versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
         versionName "1.0." + (System.getenv('VERSION_CODE') ?: '0')

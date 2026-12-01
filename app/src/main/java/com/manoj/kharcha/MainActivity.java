@@ -5,50 +5,61 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.window.OnBackInvokedDispatcher;
 
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
- * Hosts the Kharcha web UI (assets/index.html) in a WebView.
+ * Wealfy (Play Store build) hosts the web UI (assets/index.html) in a WebView.
  *
- * Bank SMS reach the app through Android's Share menu (ACTION_SEND text) or the
- * clipboard, so the app needs no SMS permission. (Play Protect blocks sideloaded
- * apps that request READ_SMS.) Expenses sync with the user's Google Sheet through
- * their own Apps Script web app (see apps-script/Code.gs).
+ * Everything stays on the phone: the app has no internet permission. Bank SMS
+ * arrive through Android's Share menu or the clipboard. Backups and Excel/CSV
+ * exports go through Android's own file picker, so the user chooses where they
+ * go (the phone, Google Drive, etc.).
  */
 public class MainActivity extends Activity {
 
+    private static final int REQ_SAVE = 51;
+    private static final int REQ_OPEN = 52;
+    private static final int MAX_OPEN_BYTES = 10 * 1024 * 1024;
+
     private WebView web;
-    private final ExecutorService net = Executors.newFixedThreadPool(2);
     private volatile String pendingShare;
     private boolean pageLoaded;
+
+    // A save waiting for the user to pick where it goes
+    private String saveContent;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        getWindow().setStatusBarColor(Color.parseColor("#07080b"));
-        getWindow().setNavigationBarColor(Color.parseColor("#07080b"));
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#07080b"));
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#07080b"));
+        root.addView(web, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -65,7 +76,6 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if ("file".equals(uri.getScheme())) return false;
-                // Any external link opens in the browser, never inside the app
                 try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (Exception ignored) { }
                 return true;
             }
@@ -77,9 +87,50 @@ public class MainActivity extends Activity {
             }
         });
 
-        setContentView(web);
+        setContentView(root);
+        applyEdgeToEdge(root);
+        registerBack();
         captureShare(getIntent());
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** Android 15+ draws apps edge to edge: keep the page clear of the status bar,
+     *  navigation bar, camera cutout and keyboard. */
+    private void applyEdgeToEdge(View root) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                Insets i = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+                return WindowInsets.CONSUMED;
+            });
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                // Light icons on the dark app background
+                c.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+            }
+        }
+    }
+
+    /** Back closes open sheets / the drawer first. Android 13+ uses the back callback
+     *  (required for apps targeting Android 16); older versions use onBackPressed. */
+    private void registerBack() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
+    }
+
+    private void handleBack() {
+        web.evaluateJavascript("(window.handleBack && window.handleBack()) ? 'y' : 'n'", value -> {
+            if (value == null || !value.contains("y")) finish();
+        });
+    }
+
+    @Override
+    public void onBackPressed() {
+        handleBack();
     }
 
     @Override
@@ -103,11 +154,46 @@ public class MainActivity extends Activity {
                 "window.onSharedText && window.onSharedText(AndroidApp.takeSharedText())", null);
     }
 
+    private void js(String fn, String... args) {
+        StringBuilder sb = new StringBuilder("window." + fn + " && window." + fn + "(");
+        for (int i = 0; i < args.length; i++) sb.append(i > 0 ? "," : "").append(args[i]);
+        sb.append(")");
+        web.evaluateJavascript(sb.toString(), null);
+    }
+
     @Override
-    public void onBackPressed() {
-        web.evaluateJavascript("(window.handleBack && window.handleBack()) ? 'y' : 'n'", value -> {
-            if (value == null || !value.contains("y")) finish();
-        });
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        Uri uri = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
+
+        if (requestCode == REQ_SAVE) {
+            String content = saveContent;
+            saveContent = null;
+            if (uri == null || content == null) { js("onFileSaved", "false", "\"cancelled\""); return; }
+            try (OutputStream os = getContentResolver().openOutputStream(uri, "wt")) {
+                if (os == null) throw new Exception("Could not open the file");
+                os.write(content.getBytes(StandardCharsets.UTF_8));
+                js("onFileSaved", "true", JSONObject.quote(""));
+            } catch (Exception e) {
+                js("onFileSaved", "false", JSONObject.quote(String.valueOf(e.getMessage())));
+            }
+        } else if (requestCode == REQ_OPEN) {
+            if (uri == null) { js("onFileOpened", "null", "\"cancelled\""); return; }
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new Exception("Could not open the file");
+                ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                byte[] b = new byte[8192];
+                int n, total = 0;
+                while ((n = in.read(b)) > 0) {
+                    total += n;
+                    if (total > MAX_OPEN_BYTES) throw new Exception("File is too large");
+                    buf.write(b, 0, n);
+                }
+                js("onFileOpened", JSONObject.quote(buf.toString("UTF-8")), "\"\"");
+            } catch (Exception e) {
+                js("onFileOpened", "null", JSONObject.quote(String.valueOf(e.getMessage())));
+            }
+        }
     }
 
     @Override
@@ -123,86 +209,8 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.onAppResume && window.onAppResume()", null);
     }
 
-    @Override
-    protected void onDestroy() {
-        net.shutdownNow();
-        super.onDestroy();
-    }
-
-    /**
-     * POST a JSON body to a Google Apps Script web app and return the response text.
-     * Apps Script answers with a 302 to googleusercontent.com, which must be fetched with GET.
-     */
-    private static String[] postFollowingRedirects(String url, String body) throws Exception {
-        String method = "POST";
-        for (int hop = 0; hop < 6; hop++) {
-            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-            c.setInstanceFollowRedirects(false);
-            c.setConnectTimeout(20000);
-            c.setReadTimeout(60000);
-            c.setRequestMethod(method);
-            if ("POST".equals(method)) {
-                byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-                c.setDoOutput(true);
-                c.setRequestProperty("Content-Type", "text/plain;charset=utf-8");
-                c.setFixedLengthStreamingMode(bytes.length);
-                try (OutputStream os = c.getOutputStream()) { os.write(bytes); }
-            }
-            int code = c.getResponseCode();
-            if (code >= 300 && code < 400) {
-                String loc = c.getHeaderField("Location");
-                c.disconnect();
-                if (loc == null) throw new Exception("Redirect without location");
-                url = new URL(new URL(url), loc).toString();
-                method = "GET";
-                continue;
-            }
-            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
-            ByteArrayOutputStream buf = new ByteArrayOutputStream();
-            if (in != null) {
-                byte[] b = new byte[8192];
-                int n;
-                while ((n = in.read(b)) > 0) buf.write(b, 0, n);
-                in.close();
-            }
-            c.disconnect();
-            return new String[]{String.valueOf(code), buf.toString("UTF-8")};
-        }
-        throw new Exception("Too many redirects");
-    }
-
     /** Methods callable from JavaScript as window.AndroidApp.* */
     private class AppBridge {
-
-        /** Async POST; result arrives in window.__httpDone(id, status, text). Only https Apps Script URLs. */
-        @JavascriptInterface
-        public void http(final int id, final String url, final String body) {
-            net.execute(() -> {
-                String status, text;
-                try {
-                    if (url == null || !url.startsWith("https://script.google.com/")) {
-                        throw new Exception("Not a Google Apps Script link");
-                    }
-                    String[] r = postFollowingRedirects(url, body == null ? "" : body);
-                    status = r[0];
-                    text = r[1];
-                } catch (Exception e) {
-                    status = "0";
-                    text = e.getClass().getSimpleName().contains("UnknownHost")
-                            ? "No internet connection" : String.valueOf(e.getMessage());
-                }
-                final String js = "window.__httpDone && window.__httpDone(" + id + "," + status + ","
-                        + JSONObject.quote(text) + ")";
-                runOnUiThread(() -> web.evaluateJavascript(js, null));
-            });
-        }
-
-        @JavascriptInterface
-        public void openUrl(final String url) {
-            runOnUiThread(() -> {
-                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
-            });
-        }
 
         @JavascriptInterface
         public String takeSharedText() {
@@ -226,6 +234,35 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "";
             }
+        }
+
+        /** Ask the user where to save a file (phone, Google Drive…); result in window.onFileSaved(ok, error). */
+        @JavascriptInterface
+        public void saveFile(final String name, final String mime, final String content) {
+            runOnUiThread(() -> {
+                saveContent = content;
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType(mime);
+                i.putExtra(Intent.EXTRA_TITLE, name);
+                try { startActivityForResult(i, REQ_SAVE); }
+                catch (Exception e) { saveContent = null; js("onFileSaved", "false", JSONObject.quote("No file picker on this phone")); }
+            });
+        }
+
+        /** Let the user pick a backup or CSV; text arrives in window.onFileOpened(text, error). */
+        @JavascriptInterface
+        public void openFile() {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                        "application/json", "text/csv", "text/comma-separated-values",
+                        "text/plain", "application/octet-stream"});
+                try { startActivityForResult(i, REQ_OPEN); }
+                catch (Exception e) { js("onFileOpened", "null", JSONObject.quote("No file picker on this phone")); }
+            });
         }
     }
 }

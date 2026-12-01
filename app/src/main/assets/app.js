@@ -12,6 +12,9 @@ const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov
 const IS_APP = typeof window.AndroidApp !== 'undefined';
 const BANK = 'Bank / UPI';
 const CARD = 'Credit card';
+// Play Store build: no Google Sheet sync (the personal build on 'main' has it).
+// Data stays on the phone; Settings offers Excel export, backup and restore.
+const SHEET_SYNC = false;
 const SETUP_GUIDE_URL = 'https://github.com/manozjinagal/ExpensesTracker/blob/main/SHEET_SYNC.md';
 
 // Categories from the "Categories" tab; replaced by the sheet's list on every sync
@@ -128,7 +131,7 @@ function migrate() {
 }
 
 // ---- Data access (local list, or sheet data + pending changes) ----
-const isSynced = () => !!(state.sync && state.sync.url);
+const isSynced = () => SHEET_SYNC && !!(state.sync && state.sync.url);
 
 function sameEntry(a, b) {
   return a.month === b.month && a.desc.trim() === String(b.desc).trim() && Number(a.amount) === Number(b.amount)
@@ -588,6 +591,41 @@ function openSettings() { showView('settings'); }
 
 function closeSettings() { showView('expenses'); }
 
+function sheetSettingsHtml(on, q, urlVal) {
+  return `
+    <div class="group-label">Google Sheet</div>
+    ${on ? `
+      <div class="status-card">Connected to <b>${esc((state.sync.sheetName || 'your sheet').trim())}</b><br/>
+        Last synced <b>${timeAgo(state.sync.lastSync)}</b> · ${(state.sheetTx || []).length} entries
+        ${q ? `<br/>Waiting to sync: <b>${q} change${q > 1 ? 's' : ''}</b>` : ''}
+        ${syncError ? `<br/><span style="color:var(--red)">${esc(syncError)}</span>` : ''}</div>
+      <button class="btn" onclick="syncNow(true)">Sync now</button>
+      <button class="btn danger" onclick="disconnectSheet()">Disconnect</button>`
+    : `
+      <div class="note">Connect your expense sheet once. Every expense you add here is written to the sheet, and the sheet's full history shows here and in Charts.
+        <ol><li>Follow <a href="#" onclick="openSetupGuide();return false">the setup guide</a> to add the script to your Google account.</li>
+        <li>Deploy it as a Web app (Execute as: Me, Access: Anyone).</li><li>Paste the Web app URL below.</li></ol></div>
+      <div class="form-card"><div class="field block"><input id="syncUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(urlVal)}" /></div></div>
+      <button class="btn" id="connectBtn" onclick="connectSheet()">Connect</button>`}
+`;
+}
+
+function dataSettingsHtml() {
+  const n = allExpenses().length;
+  const last = state.lastBackup ? timeAgo(state.lastBackup) : 'never';
+  const stale = !state.lastBackup || Date.now() - state.lastBackup > 30 * 86400000;
+  return `
+    <div class="group-label">Your data</div>
+    <div class="status-card">${n} expense${n === 1 ? '' : 's'} saved on this phone only.<br/>
+      Last backup: <b${stale && n ? ' style="color:var(--orange)"' : ''}>${last}</b>
+      ${stale && n ? '<br/>Back up now and then, for example to Google Drive, so a new phone or reinstall doesn\'t lose your expenses.' : ''}</div>
+    <button class="btn" onclick="backupData()">Back up</button>
+    <button class="btn secondary" onclick="exportCSV('month')">Export ${monthLabel(activeMonth)} to Excel</button>
+    <button class="btn secondary" onclick="exportCSV('all')">Export everything to Excel</button>
+    <button class="btn secondary" onclick="pickFile()">Restore a backup or import a CSV</button>
+    <div class="note" style="margin-top:10px">Back up and export open Android's file picker, so you choose where the file goes: your phone, Google Drive, or another app. Excel and Google Sheets open the exported file directly.</div>`;
+}
+
 function renderSettings() {
   const body = document.getElementById('settingsBody');
   const on = isSynced();
@@ -603,21 +641,8 @@ function renderSettings() {
       ${densOpt('b', 'Compact', [7, 7, 7, 7, 7])}
       ${densOpt('c', 'Ledger', [4, 4, 4, 4, 4, 4, 4])}
     </div>
-    <div class="group-label">Google Sheet</div>
-    ${on ? `
-      <div class="status-card">Connected to <b>${esc((state.sync.sheetName || 'your sheet').trim())}</b><br/>
-        Last synced <b>${timeAgo(state.sync.lastSync)}</b> · ${(state.sheetTx || []).length} entries
-        ${q ? `<br/>Waiting to sync: <b>${q} change${q > 1 ? 's' : ''}</b>` : ''}
-        ${syncError ? `<br/><span style="color:var(--red)">${esc(syncError)}</span>` : ''}</div>
-      <button class="btn" onclick="syncNow(true)">Sync now</button>
-      <button class="btn danger" onclick="disconnectSheet()">Disconnect</button>`
-    : `
-      <div class="note">Connect your expense sheet once. Every expense you add here is written to the sheet, and the sheet's full history shows here and in Charts.
-        <ol><li>Follow <a href="#" onclick="openSetupGuide();return false">the setup guide</a> to add the script to your Google account.</li>
-        <li>Deploy it as a Web app (Execute as: Me, Access: Anyone).</li><li>Paste the Web app URL below.</li></ol></div>
-      <div class="form-card"><div class="field block"><input id="syncUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(urlVal)}" /></div></div>
-      <button class="btn" id="connectBtn" onclick="connectSheet()">Connect</button>`}
-    <div class="note" style="margin-top:22px;text-align:center">Wealfy · data stays on your phone${on ? ' and in your sheet' : ''}</div>`;
+    ${SHEET_SYNC ? sheetSettingsHtml(on, q, urlVal) : dataSettingsHtml()}
+    <div class="note" style="margin-top:22px;text-align:center">Wealfy · ${SHEET_SYNC && on ? 'data stays on your phone and in your sheet' : 'no account, no internet: your data never leaves this phone'}</div>`;
 }
 
 function setDensity(k) {
@@ -685,6 +710,169 @@ window.onAppResume = function () {
   if (isSynced() && (!state.sync.lastSync || Date.now() - state.sync.lastSync > 60000 || state.queue.length)) syncNow(false);
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !IS_APP) window.onAppResume(); });
+
+
+// ---- Backup, restore and Excel/CSV ----
+function todayStamp() { return localDateStr(new Date()); }
+
+function csvCell(v) {
+  const t = String(v == null ? '' : v);
+  return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+}
+
+function buildCSV(items) {
+  const rows = [['Date', 'Month', 'Description', 'Category', 'Paid by', 'Amount']];
+  items.slice().sort((a, b) => (a.month + (a.date || '')).localeCompare(b.month + (b.date || '')))
+    .forEach(e => rows.push([e.date || '', monthLabel(e.month), e.desc, e.category, e.paidBy || BANK, e.amount]));
+  // BOM so Excel reads ₹ and Hindi text correctly
+  return '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+let pendingSave = null;
+
+function saveFile(name, mime, content, okMessage) {
+  pendingSave = okMessage;
+  if (IS_APP && AndroidApp.saveFile) { AndroidApp.saveFile(name, mime, content); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  window.onFileSaved(true, '');
+}
+
+window.onFileSaved = function (ok, err) {
+  const msg = pendingSave; pendingSave = null;
+  if (ok) {
+    if (msg === 'backup') { state.lastBackup = Date.now(); saveState(); showToast('Backup saved'); }
+    else showToast(msg || 'Saved');
+    if (document.getElementById('view-settings').classList.contains('active')) renderSettings();
+  } else if (err !== 'cancelled') showToast('Could not save: ' + err, true);
+};
+
+function exportCSV(scope) {
+  const items = scope === 'month' ? allExpenses().filter(e => e.month === activeMonth) : allExpenses();
+  if (!items.length) { showToast(scope === 'month' ? `No expenses in ${monthLabel(activeMonth)}` : 'No expenses to export', true); return; }
+  const name = scope === 'month' ? `wealfy-${activeMonth}.csv` : `wealfy-all-${todayStamp()}.csv`;
+  saveFile(name, 'text/csv', buildCSV(items), `Exported ${items.length} expense${items.length > 1 ? 's' : ''}`);
+}
+
+function backupData() {
+  const data = {
+    app: 'wealfy', kind: 'backup', version: 1, savedAt: new Date().toISOString(),
+    expenses: allExpenses().map(({ id, date, month, desc, amount, category, paidBy }) => ({ id, date, month, desc, amount, category, paidBy })),
+    incomeByMonth: state.incomeByMonth, categories: state.categories, density: state.density,
+  };
+  saveFile(`wealfy-backup-${todayStamp()}.json`, 'application/json', JSON.stringify(data, null, 1), 'backup');
+}
+
+function pickFile() {
+  if (IS_APP && AndroidApp.openFile) { AndroidApp.openFile(); return; }
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.json,.csv,text/csv,application/json';
+  inp.onchange = () => { const f = inp.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => window.onFileOpened(String(r.result), ''); r.readAsText(f); };
+  inp.click();
+}
+
+window.onFileOpened = function (text, err) {
+  if (text == null) { if (err !== 'cancelled') showToast('Could not open the file: ' + err, true); return; }
+  text = String(text).replace(/^﻿/, '');
+  const trimmed = text.trim();
+  if (trimmed.startsWith('{')) restoreBackup(trimmed);
+  else importCSV(text);
+};
+
+function restoreBackup(json) {
+  let d;
+  try { d = JSON.parse(json); } catch (e) { showToast('That file isn\'t a Wealfy backup', true); return; }
+  if (!d || d.app !== 'wealfy' || !Array.isArray(d.expenses)) { showToast('That file isn\'t a Wealfy backup', true); return; }
+  const when = d.savedAt ? new Date(d.savedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'an earlier date';
+  if (!confirm(`Restore the backup from ${when}?\n\nIt has ${d.expenses.length} expenses. This replaces the ${allExpenses().length} expenses on this phone.`)) return;
+  state.expenses = d.expenses.filter(e => e && e.desc && Number(e.amount) && (e.month || e.date)).map(e => ({
+    id: e.id || uid(), date: e.date || '', month: e.month || String(e.date).slice(0, 7), desc: String(e.desc),
+    amount: Number(e.amount), category: e.category || 'Other', paidBy: e.paidBy === CARD ? CARD : BANK,
+  }));
+  state.incomeByMonth = d.incomeByMonth && typeof d.incomeByMonth === 'object' ? d.incomeByMonth : {};
+  if (Array.isArray(d.categories) && d.categories.length) state.categories = d.categories;
+  if (d.density) state.density = d.density;
+  saveState();
+  buildMonthBar(); renderAll(); renderSettings();
+  showToast(`Restored ${state.expenses.length} expenses`);
+}
+
+// Minimal CSV parser: quotes, escaped quotes, commas and newlines in fields
+function parseCSV(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); cell = ''; if (row.some(x => x.trim())) rows.push(row); row = [];
+    } else cell += c;
+  }
+  row.push(cell); if (row.some(x => x.trim())) rows.push(row);
+  return rows;
+}
+
+// "2026-11-30", "30-11-2026", "30/11/2026", "30-Nov-2026", "30 Nov 2026"
+function parseAnyDate(t) {
+  t = String(t || '').trim();
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return mkDate(+m[3], +m[2] - 1, m[1]);
+  m = t.match(/^(\d{1,2})[-\/. ]([A-Za-z]{3})[a-z]*[-\/. ,]+(\d{2,4})$/);
+  if (m && MON[m[2].toLowerCase()] !== undefined) return mkDate(+m[1], MON[m[2].toLowerCase()], m[3]);
+  m = t.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})$/);
+  if (m) return mkDate(+m[1], +m[2] - 1, m[3]);
+  return null;
+}
+
+function parseMonthLabel(t) {
+  const m = String(t || '').trim().match(/^([A-Za-z]{3})[a-z]*\.?\s+(\d{4})$/);
+  if (m && MON[m[1].toLowerCase()] !== undefined) return monthKey(+m[2], MON[m[1].toLowerCase()]);
+  const k = String(t || '').trim().match(/^(\d{4})-(\d{2})$/);
+  return k ? k[0] : null;
+}
+
+function importCSV(text) {
+  const rows = parseCSV(text);
+  if (rows.length < 2) { showToast('No rows found in that file', true); return; }
+  const head = rows[0].map(h => h.trim().toLowerCase());
+  const col = (...names) => head.findIndex(h => names.some(n => h.startsWith(n)));
+  const iDate = col('date'), iMonth = col('month'), iDesc = col('description', 'desc', 'purpose', 'name', 'details'),
+    iCat = col('category'), iPaid = col('paid by', 'paid', 'payment'), iAmt = col('amount', 'amt', 'value', 'rs', '₹');
+  if (iDesc < 0 || iAmt < 0 || (iDate < 0 && iMonth < 0)) {
+    showToast('Need columns for Date (or Month), Description and Amount', true);
+    return;
+  }
+  const known = new Set(categoryList().map(c => c.name));
+  // Skip only entries already on the phone (counted, so real repeats inside the file still import)
+  const existing = new Map();
+  allExpenses().forEach(e => { const k = (e.date || e.month) + '|' + e.desc.trim() + '|' + Number(e.amount); existing.set(k, (existing.get(k) || 0) + 1); });
+  let added = 0, skipped = 0, bad = 0;
+  rows.slice(1).forEach(r => {
+    const desc = String(r[iDesc] || '').trim();
+    const amount = parseFloat(String(r[iAmt] || '').replace(/[₹,\s]|Rs\.?|INR/gi, ''));
+    const date = iDate >= 0 ? parseAnyDate(r[iDate]) : null;
+    // The Month column wins (a sheet may file a 31 Oct payment under November)
+    const month = (iMonth >= 0 && parseMonthLabel(r[iMonth])) || (date ? date.slice(0, 7) : null);
+    if (!desc || !isFinite(amount) || amount === 0 || !month) { bad++; return; }
+    const key = (date || month) + '|' + desc + '|' + amount;
+    if (existing.get(key) > 0) { existing.set(key, existing.get(key) - 1); skipped++; return; }
+    const cat = iCat >= 0 ? String(r[iCat] || '').trim() : '';
+    const paid = iPaid >= 0 && /card/i.test(r[iPaid] || '') ? CARD : BANK;
+    state.expenses.push({ id: uid(), date: date || '', month, desc, amount, category: known.has(cat) ? cat : (cat ? 'Other' : guessCategory(desc)), paidBy: paid });
+    added++;
+  });
+  saveState();
+  buildMonthBar(); renderAll();
+  if (document.getElementById('view-settings').classList.contains('active')) renderSettings();
+  showToast(`Imported ${added}` + (skipped ? `, skipped ${skipped} already here` : '') + (bad ? `, ${bad} row${bad > 1 ? 's' : ''} unreadable` : ''), !added && !skipped);
+}
 
 // ---- Charts ----
 let donutSel = null;
@@ -1202,3 +1390,4 @@ buildMonthBar();
 renderAll();
 updateBadge();
 if (isSynced()) syncNow(false);
+if (!SHEET_SYNC) document.getElementById('syncPill').style.display = 'none';

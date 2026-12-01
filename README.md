@@ -2,6 +2,8 @@
 
 _Formerly "Kharcha"._
 
+> **This is the `play-store` branch:** the public, offline version (no Google Sheet sync; backup, restore and Excel export instead). Publishing steps: [PLAY_STORE.md](PLAY_STORE.md). Privacy policy: [PRIVACY.md](PRIVACY.md). Your personal sheet-sync version is on `main`.
+
 A personal expense tracker for Android. Add expenses by hand, or **share a bank SMS to Wealfy** (HDFC, ICICI, SBI, Axis, Kotak, Paytm, UPI…) and it fills in the amount, merchant, date and category for you to confirm.
 
 All data stays on your phone. The app needs no SMS permission: Google Play Protect blocks sideloaded apps that ask to read SMS, so messages come in via the Share menu or copy-paste instead.
