@@ -429,6 +429,20 @@
   .legend-row:last-child { border-radius: 0 0 16px 16px; }
   .legend-row.dim { opacity: 0.4; }
   .legend-row.sel { background: var(--fill-4); }
+  /* Spends of the tapped category, shown under its row */
+  .legend-row { scroll-margin-top: 72px; }
+  .cat-detail { background: var(--fill-4); padding: 0 16px 6px 36px; animation: catOpen .25s var(--ease); }
+  .cat-detail:last-child { border-radius: 0 0 16px 16px; }
+  @keyframes catOpen { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  .cat-sum { font-size: 12px; line-height: 16px; color: var(--label-2); padding: 2px 0 4px; }
+  .cat-item { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14px; letter-spacing: -0.15px; position: relative; }
+  .cat-item + .cat-item::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 0.5px; background: var(--separator); }
+  .cat-date { width: 46px; flex-shrink: 0; font-size: 13px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+  .cat-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 6px 0; }
+  .cat-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--label); }
+  .cat-sub { font-size: 12px; color: var(--label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cat-amt { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--label); }
+  @media (prefers-reduced-motion: reduce) { .cat-detail { animation: none; } }
   .swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; display: inline-block; }
   .legend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .legend-val { font-weight: 600; }

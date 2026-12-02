@@ -733,15 +733,15 @@ function renderCharts() {
 
     <div class="card surface">
       <div class="card-title">Where the money went</div>
-      <div class="card-sub">${monthLabel(activeMonth)} · tap a slice or row</div>
+      <div class="card-sub">${monthLabel(activeMonth)} · tap a category to see its spends</div>
       ${total ? donutSvg(slices, total) : '<div class="muted-center">No spending this month</div>'}
       <div class="legend-list">${slices.map(x => `
-        <div class="legend-row${donutSel && donutSel !== x.name ? ' dim' : ''}${donutSel === x.name ? ' sel' : ''}" data-cat="${esc(x.name)}">
+        <div class="legend-row${donutSel && donutSel !== x.name ? ' dim' : ''}${donutSel === x.name ? ' sel' : ''}" data-cat="${esc(x.name)}" role="button" aria-expanded="${donutSel === x.name}">
           <span class="swatch" style="background:${x.color}"></span>
           <span class="legend-name">${catIcon(x.name)} ${esc(x.name)}</span>
           <span class="legend-val">₹${fmt(x.value)}</span>
           <span class="legend-pct">${Math.round(x.value / total * 100)}%</span>
-        </div>`).join('')}
+        </div>${donutSel === x.name ? categorySpendsHtml(s.items, x.name === 'Everything else' ? restCats : [x.name], x.name === 'Everything else') : ''}`).join('')}
       </div>
       ${restCats.length ? `<div class="card-sub" style="margin:8px 2px 0">Everything else: ${esc(restCats.join(', '))}</div>` : ''}
     </div>
@@ -760,11 +760,36 @@ function renderCharts() {
   `;
 
   root.querySelectorAll('[data-cat]').forEach(el => {
-    el.onclick = () => { const c = el.getAttribute('data-cat'); donutSel = donutSel === c ? null : c; renderCharts(); };
+    el.onclick = () => {
+      const c = el.getAttribute('data-cat');
+      donutSel = donutSel === c ? null : c;
+      renderCharts();
+      // Tapped on the ring: bring the opened list into view
+      const row = donutSel && el.tagName.toLowerCase() === 'path' && root.querySelector('.legend-row.sel');
+      if (row) row.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    };
   });
   root.querySelectorAll('[data-month]').forEach(el => {
     el.onclick = () => { barSel = el.getAttribute('data-month'); renderCharts(); };
   });
+}
+
+// Every spend in the chosen category (or categories, for "Everything else"), newest first
+function categorySpendsHtml(items, cats, showCat) {
+  const list = items.filter(e => cats.includes(e.category))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || Number(b.amount) - Number(a.amount));
+  if (!list.length) return '';
+  return `<div class="cat-detail">
+    <div class="cat-sum">${list.length} spend${list.length > 1 ? 's' : ''}, newest first</div>
+    ${list.map(e => {
+      const d = e.date ? parseLocalDate(e.date) : null;
+      return `<div class="cat-item">
+        <span class="cat-date">${d ? d.getDate() + ' ' + MONTHS[d.getMonth()] : '—'}</span>
+        <span class="cat-main"><span class="cat-desc">${esc(e.desc)}${e.paidBy === CARD ? '<span class="chip-card">Card</span>' : ''}${e.pending ? ' ⏳' : ''}</span>${showCat ? `<span class="cat-sub">${esc(e.category)}</span>` : ''}</span>
+        <span class="cat-amt">₹${fmt(e.amount)}</span>
+      </div>`;
+    }).join('')}
+  </div>`;
 }
 
 function barTipHtml(d) {
