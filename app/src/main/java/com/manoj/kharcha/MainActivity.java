@@ -5,7 +5,11 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -172,7 +176,38 @@ public class MainActivity extends Activity {
     }
 
     /** Methods callable from JavaScript as window.AndroidApp.* */
+    /** Colour the status and navigation bars for the app's chosen theme
+     *  (Settings > Appearance), which can differ from the phone's own setting. */
+    @SuppressWarnings("deprecation")
+    private void applyBars(boolean dark) {
+        int bg = dark ? 0xFF000000 : 0xFFF2F2F7;
+        Window w = getWindow();
+        w.setStatusBarColor(bg);
+        w.setNavigationBarColor(bg);
+        w.getDecorView().setBackgroundColor(bg);
+        web.setBackgroundColor(bg);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController c = w.getInsetsController();
+            if (c != null) {
+                int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                c.setSystemBarsAppearance(dark ? 0 : light, light);
+            }
+        } else {
+            View d = w.getDecorView();
+            int f = d.getSystemUiVisibility();
+            int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                    | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+            d.setSystemUiVisibility(dark ? (f & ~light) : (f | light));
+        }
+    }
+
     private class AppBridge {
+
+        @JavascriptInterface
+        public void setBars(final boolean dark) {
+            runOnUiThread(() -> applyBars(dark));
+        }
 
         /** Async POST; result arrives in window.__httpDone(id, status, text). Only https Apps Script URLs. */
         @JavascriptInterface
