@@ -636,7 +636,12 @@ function renderSettings() {
       <div class="lines">${lines.map(h => `<i style="height:${h}px"></i>`).join('')}</div>${name}</button>`;
   const urlVal = document.getElementById('syncUrl') ? document.getElementById('syncUrl').value : '';
   body.innerHTML = `
-    <div class="group-label" style="margin-top:8px">Expense rows</div>
+    <div class="group-label" style="margin-top:8px">Appearance</div>
+    <div class="seg" role="group" aria-label="Appearance">
+      ${[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) =>
+        `<button class="${themeChoice() === k ? 'on' : ''}" aria-pressed="${themeChoice() === k}" onclick="setTheme('${k}')">${n}</button>`).join('')}
+    </div>
+    <div class="group-label">Expense rows</div>
     <div class="dens-pick">
       ${densOpt('a', 'Comfortable', [12, 12, 12])}
       ${densOpt('b', 'Compact', [7, 7, 7, 7, 7])}
@@ -874,6 +879,31 @@ function importCSV(text) {
   if (document.getElementById('view-settings').classList.contains('active')) renderSettings();
   showToast(`Imported ${added}` + (skipped ? `, skipped ${skipped} already here` : '') + (bad ? `, ${bad} row${bad > 1 ? 's' : ''} unreadable` : ''), !added && !skipped);
 }
+// ---- Appearance: System (follow the phone), Light or Dark ----
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+function themeChoice() { return ['light', 'dark'].includes(state.theme) ? state.theme : 'system'; }
+function isDarkNow() { const t = themeChoice(); return t === 'dark' || (t === 'system' && darkQuery.matches); }
+
+function applyTheme() {
+  const t = themeChoice();
+  if (t === 'system') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+  const dark = isDarkNow();
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', dark ? '#000000' : '#F2F2F7'));
+  // Status and navigation bars follow the app, not just the phone
+  if (IS_APP && AndroidApp.setBars) AndroidApp.setBars(dark);
+}
+
+function setTheme(t) {
+  state.theme = t;
+  saveState();
+  applyTheme();
+  renderSettings();
+  if (document.getElementById('view-charts').classList.contains('active')) renderCharts();
+}
+
+// When following the phone, switch live if the phone changes
+(darkQuery.addEventListener ? darkQuery.addEventListener.bind(darkQuery, 'change') : darkQuery.addListener.bind(darkQuery))(() => { if (themeChoice() === 'system') applyTheme(); });
 
 // ---- Charts ----
 let donutSel = null;
@@ -1427,6 +1457,7 @@ function isSyncedRaw() { return !!(state.sync && state.sync.url); }
 state.seeded = true;
 saveState();
 
+applyTheme();
 buildMonthBar();
 renderAll();
 updateBadge();

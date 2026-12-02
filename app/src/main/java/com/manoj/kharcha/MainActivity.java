@@ -9,7 +9,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.Window;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -41,6 +43,7 @@ public class MainActivity extends Activity {
     private static final int MAX_OPEN_BYTES = 10 * 1024 * 1024;
 
     private WebView web;
+    private FrameLayout root;
     private volatile String pendingShare;
     private boolean pageLoaded;
 
@@ -55,7 +58,7 @@ public class MainActivity extends Activity {
         // system light or dark setting, as does the page's prefers-color-scheme.
         int bg = getColor(R.color.bg);
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(bg);   // shows behind the transparent system bars
 
         web = new WebView(this);
@@ -206,7 +209,39 @@ public class MainActivity extends Activity {
     }
 
     /** Methods callable from JavaScript as window.AndroidApp.* */
+    /** Colour the status and navigation bars for the app's chosen theme
+     *  (Settings > Appearance), which can differ from the phone's own setting. */
+    @SuppressWarnings("deprecation")
+    private void applyBars(boolean dark) {
+        int bg = dark ? 0xFF000000 : 0xFFF2F2F7;
+        Window w = getWindow();
+        w.setStatusBarColor(bg);
+        w.setNavigationBarColor(bg);
+        w.getDecorView().setBackgroundColor(bg);
+        if (root != null) root.setBackgroundColor(bg);   // shows through the transparent bars on Android 15+
+        web.setBackgroundColor(bg);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController c = w.getInsetsController();
+            if (c != null) {
+                int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                c.setSystemBarsAppearance(dark ? 0 : light, light);
+            }
+        } else {
+            View d = w.getDecorView();
+            int f = d.getSystemUiVisibility();
+            int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                    | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+            d.setSystemUiVisibility(dark ? (f & ~light) : (f | light));
+        }
+    }
+
     private class AppBridge {
+
+        @JavascriptInterface
+        public void setBars(final boolean dark) {
+            runOnUiThread(() -> applyBars(dark));
+        }
 
         @JavascriptInterface
         public String takeSharedText() {

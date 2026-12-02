@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<script>try { var t = JSON.parse(localStorage.getItem('kharcha_state') || '{}').theme; if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
 <title>Wealfy</title>
 <style>
   @font-face { font-family: 'Inter'; font-weight: 400; font-display: swap; src: url(fonts/inter-400.woff2) format('woff2'); }
@@ -62,8 +63,9 @@
     --tabbar-h: 62px;
     --ease: cubic-bezier(.32, .72, 0, 1);
   }
+  /* Dark: follows the phone (System), unless Settings > Appearance picks Light or Dark */
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       color-scheme: dark;
       --bg: #000000;
       --card: #1C1C1E;
@@ -95,13 +97,48 @@
       --shadow-bar: 0 8px 30px rgba(0, 0, 0, 0.50);
     }
   }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #000000;
+    --card: #1C1C1E;
+    --card-2: #2C2C2E;
+    --label: #FFFFFF;
+    --label-2: rgba(235, 235, 245, 0.60);
+    --label-3: rgba(235, 235, 245, 0.30);
+    --label-4: rgba(235, 235, 245, 0.16);
+    --separator: rgba(84, 84, 88, 0.65);
+    --fill: rgba(120, 120, 128, 0.36);
+    --fill-2: rgba(120, 120, 128, 0.32);
+    --fill-3: rgba(118, 118, 128, 0.24);
+    --fill-4: rgba(116, 116, 128, 0.18);
+    --blue: #0A84FF;
+    --green: #30D158;
+    --red: #FF453A;
+    --orange: #FF9F0A;
+    --indigo: #5E5CE6;
+    --green-text: #30D158;
+    --red-text: #FF453A;
+    --orange-text: #FF9F0A;
+    --material: rgba(30, 30, 32, 0.70);
+    --material-thick: rgba(28, 28, 30, 0.92);
+    --glass-edge: rgba(255, 255, 255, 0.10);
+    --seg-on: #636366;
+    --sheet: #1C1C1E;
+    --sheet-card: #2C2C2E;
+    --scrim: rgba(0, 0, 0, 0.50);
+    --shadow-bar: 0 8px 30px rgba(0, 0, 0, 0.50);
+  }
   /* Increase Contrast */
   @media (prefers-contrast: more) {
     :root { --label-2: rgba(60, 60, 67, 0.80); --label-3: rgba(60, 60, 67, 0.60); --separator: rgba(60, 60, 67, 0.50);
             --blue: #0040DD; --green-text: #248A3D; --red-text: #D70015; --glass-edge: rgba(0, 0, 0, 0.20); }
   }
   @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-    :root { --label-2: rgba(235, 235, 245, 0.80); --label-3: rgba(235, 235, 245, 0.55); --separator: rgba(124, 124, 128, 0.90);
+    :root:not([data-theme="light"]) { --label-2: rgba(235, 235, 245, 0.80); --label-3: rgba(235, 235, 245, 0.55); --separator: rgba(124, 124, 128, 0.90);
+            --blue: #409CFF; --green-text: #30DB5B; --red-text: #FF6961; --glass-edge: rgba(255, 255, 255, 0.30); }
+  }
+  @media (prefers-contrast: more) {
+    :root[data-theme="dark"] { --label-2: rgba(235, 235, 245, 0.80); --label-3: rgba(235, 235, 245, 0.55); --separator: rgba(124, 124, 128, 0.90);
             --blue: #409CFF; --green-text: #30DB5B; --red-text: #FF6961; --glass-edge: rgba(255, 255, 255, 0.30); }
   }
   /* Reduce Transparency: opaque bars */
